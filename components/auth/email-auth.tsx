@@ -78,7 +78,7 @@ export function EmailAuth({ mode, onSuccess }: EmailAuthProps) {
         </div>
         <CardTitle>{mode === "login" ? "Welcome Back" : "Create Account"}</CardTitle>
         <CardDescription>
-          {mode === "login" ? "Sign in to your CryptoEgypt account" : "Join thousands of Egyptian crypto traders"}
+          {mode === "login" ? "Sign in to your Cairo Exchange account" : "Create an account to explore company opportunities"}
         </CardDescription>
       </CardHeader>
       <CardContent>

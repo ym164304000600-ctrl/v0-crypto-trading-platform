@@ -6,8 +6,8 @@ import { Suspense } from "react"
 import "./globals.css"
 
 export const metadata: Metadata = {
-  title: "CryptoEgypt - Professional Cryptocurrency Trading",
-  description: "Professional cryptocurrency trading platform for Egypt with EGP support",
+  title: "Cairo Exchange | Business Marketplace",
+  description: "Discover company profiles and contract opportunities in one practical business marketplace.",
   generator: "v0.app",
 }
 

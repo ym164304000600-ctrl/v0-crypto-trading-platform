@@ -30,11 +30,11 @@ export default function RegisterPage() {
             <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
               <TrendingUp className="w-6 h-6 text-primary-foreground" />
             </div>
-            <span className="text-2xl font-bold">CryptoEgypt</span>
+            <span className="text-2xl font-bold">Cairo Exchange</span>
           </div>
 
           <h1 className="text-2xl font-bold mb-2">Create Account</h1>
-          <p className="text-muted-foreground">Join thousands of Egyptian crypto traders</p>
+          <p className="text-muted-foreground">Create an account to explore business opportunities</p>
         </div>
 
         {/* Auth Tabs */}

@@ -1,0 +1,203 @@
+import { collection, doc, getDocs, runTransaction, serverTimestamp } from "firebase/firestore"
+import { auth, db } from "@/lib/firebase"
+
+const catalog: Array<{ industry: string; names: string[]; focus: string }> = [
+  { industry: "Technology", focus: "digital infrastructure and technology services", names: ["Nexora Technologies", "QuantumGrid", "Vertex Digital", "NovaStack"] },
+  { industry: "Artificial Intelligence", focus: "responsible applied AI and machine-learning tools", names: ["NeuralBridge", "Cognitive Harbor", "ModelSpring AI", "SignalFoundry"] },
+  { industry: "Software", focus: "business software and workflow products", names: ["BlueCore Systems", "ApexByte", "CloudNova", "DataForge"] },
+  { industry: "E-Commerce", focus: "online commerce and digital retail operations", names: ["MarketNova", "ShopSphere", "UrbanCart", "NextWave Commerce"] },
+  { industry: "Real Estate", focus: "property services and real-estate operations", names: ["UrbanPeak Properties", "Skyline Developments", "PrimeStone Estates", "Horizon Living"] },
+  { industry: "Construction", focus: "construction delivery and built-environment projects", names: ["TerraBuild Group", "Landmark Construction", "GreenHaven Projects", "CityAxis Developments"] },
+  { industry: "Healthcare", focus: "healthcare services and care coordination", names: ["MedNova Group", "CarePoint Health", "VitaCore Clinics", "WellSpring Healthcare"] },
+  { industry: "Education", focus: "learning programs and education services", names: ["EduNova", "LearnSphere", "FutureAcademy Group", "BrightPath Education"] },
+  { industry: "Logistics", focus: "freight coordination and logistics services", names: ["SwiftRoute Logistics", "CargoSphere", "RapidLink Logistics", "Horizon Cargo"] },
+  { industry: "Transportation", focus: "fleet operations and transportation services", names: ["FleetNova", "TransAxis", "GlobalMove", "SmartTransit"] },
+  { industry: "Automotive", focus: "automotive supply and mobility services", names: ["Motivara Automotive", "Roadline Works", "AxlePoint Mobility", "Northstar Auto Group"] },
+  { industry: "Manufacturing", focus: "modern manufacturing and industrial operations", names: ["IndustrialCore", "NextGen Manufacturing", "PrimeIndustries", "Forgewell Manufacturing"] },
+  { industry: "Agriculture", focus: "agricultural production and farm technology", names: ["HarvestBridge", "TerraSprout Farms", "Fieldwise Agriculture", "GreenRow Collective"] },
+  { industry: "Energy", focus: "energy services and transition infrastructure", names: ["PowerNova", "GreenGrid Energy", "SolarAxis", "VoltBridge"] },
+  { industry: "Food & Beverage", focus: "food production and beverage distribution", names: ["Table & Timber Foods", "FreshCurrent Kitchens", "Harvest & Hearth", "Blue Orchard Beverage Co."] },
+  { industry: "Retail", focus: "customer-focused retail and merchandise operations", names: ["RetailCore", "TrendAxis", "OmniMarket", "PrimeRetail Group"] },
+  { industry: "Fashion", focus: "apparel design and responsible fashion production", names: ["Threadline Studio", "Form & Fiber", "Morrow Apparel Co.", "Atelier North"] },
+  { industry: "Media", focus: "media production and digital publishing", names: ["MediaCore", "VisionStream", "DigitalWave Media", "Signal House Media"] },
+  { industry: "Marketing", focus: "brand strategy and marketing services", names: ["BrightSignal Marketing", "CreativeAxis", "Northstar Campaigns", "Storywell Studio"] },
+  { industry: "Financial Services", focus: "financial operations and business advisory services", names: ["CapitalBridge", "FinCore Solutions", "Atlas Financial", "VenturePoint"] },
+  { industry: "Tourism", focus: "travel planning and destination services", names: ["OpenRoad Journeys", "Farway Travel Group", "Atlas Passage", "Wanderwell Tourism"] },
+  { industry: "Hospitality", focus: "guest services and hospitality operations", names: ["Hearthstone Hospitality", "Blue Harbor Stays", "Gather House Group", "Cedar & Coast Hotels"] },
+  { industry: "Telecommunications", focus: "telecommunications infrastructure and connectivity", names: ["SignalSpan Networks", "Clearline Telecom", "OrbitLink Communications", "RelayPoint Systems"] },
+  { industry: "Startups", focus: "early-stage product development and venture building", names: ["Launchwell Labs", "Firstlight Ventures", "Sparkline Foundry", "Northstar Startup Studio"] },
+  { industry: "Small Businesses", focus: "local business services and small-enterprise operations", names: ["Mainstreet Works", "Cornerstone Small Business Group", "LocalLoop Services", "Everyday Enterprise Co."] },
+  { industry: "International Business", focus: "cross-border trade and international business services", names: ["Meridian Trade Partners", "GlobalSpan Commerce", "Continental Bridge Group", "Worldline Business Services"] },
+]
+
+const profileDescriptions = [
+  "A fictional demo business exploring practical partnerships, dependable service delivery, and long-term customer value.",
+  "A fictional demo organization focused on thoughtful operations, collaborative growth, and clear business processes.",
+  "A fictional demo company bringing together specialist teams to serve customers with reliable, measurable work.",
+  "A fictional demo enterprise developing accessible services and partner relationships across its industry.",
+]
+
+export const companyIndustries = catalog.map(({ industry }) => industry)
+
+function normalizeSlug(value: string) {
+  return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+}
+
+export const demoCompanies = catalog.flatMap(({ industry, names, focus }) =>
+  names.map((name, position) => {
+    const slug = normalizeSlug(name)
+    const index = catalog.slice(0, catalog.findIndex((item) => item.industry === industry)).reduce((count, item) => count + item.names.length, 0) + position
+    return {
+      id: `demo-${slug}`,
+      slug,
+      name,
+      industry,
+      focus,
+      description: `${profileDescriptions[index % profileDescriptions.length]} Sample focus: ${focus}. This is fictional demo content, not a verified business profile.`,
+      about: `${name} is a fictional company profile created for marketplace demonstration. Its sample business activity centers on ${focus}. No real-world company, customer relationship, or commercial activity is represented.`,
+      businessModel: `Demo profile illustrating a ${industry.toLowerCase()} service model. Replace this text with independently verified company information before publishing a real business profile.`,
+      benefits: ["Clear scope and deliverables", "Defined partner communication", "Transparent review checkpoints"],
+      requirements: ["Review the full opportunity terms", "Confirm scope and eligibility with the counterparty"],
+      brandColor: ["#8B7CFF", "#39C6B5", "#F3A65A", "#E879A9", "#62A6E8"][index % 5],
+      contract: {
+        id: `demo-${slug}-opportunity`,
+        title: `${industry} collaboration — demo opportunity`,
+        description: `Fictional DEMO listing for a sample collaboration related to ${focus}. This is illustrative content only and is not an offer, real contract, or actual investment opportunity. Confirm all terms independently before relying on any listing.`,
+        type: index % 3 === 0 ? "Partnership" : index % 3 === 1 ? "Project" : "Supplier",
+        duration: index % 2 === 0 ? "3 months (sample)" : "6 months (sample)",
+        price: index % 2 === 0 ? 0 : 125,
+        currency: "USD",
+        requirements: ["Demo requirement: review scope", "Demo requirement: confirm eligibility directly"],
+      },
+    }
+  }),
+)
+
+export type SeedProgress = { completed: number; total: number; createdCompanies: number; existingCompanies: number; createdContracts: number; existingContracts: number; failed: string[]; complete: boolean }
+
+export async function seedDemoCompanyCatalog(onProgress: (progress: SeedProgress) => void): Promise<SeedProgress> {
+  const admin = auth.currentUser
+  if (!admin) throw new Error("Sign in with an administrator account to seed the catalog.")
+  const token = await admin.getIdTokenResult(true)
+  if (token.claims.admin !== true) throw new Error("A Firebase admin custom claim is required to seed demo companies.")
+
+  const result: SeedProgress = { completed: 0, total: demoCompanies.length, createdCompanies: 0, existingCompanies: 0, createdContracts: 0, existingContracts: 0, failed: [], complete: false }
+  const categorySeed = await runTransaction(db, async (transaction) => {
+    const markerRef = doc(db, "companyCategories", "demo-company-catalog-v1")
+    const marker = await transaction.get(markerRef)
+    if (marker.exists() && marker.data().status === "complete") return "complete" as const
+    transaction.set(markerRef, { status: "seeding", source: "fictional-demo-v1", updatedAt: serverTimestamp() })
+    return "started" as const
+  })
+  if (categorySeed === "complete") return { ...result, completed: demoCompanies.length, existingCompanies: demoCompanies.length, complete: true }
+
+  const companySnapshot = await getDocs(collection(db, "companies"))
+  const existingCompanyIds = new Map<string, string>()
+  companySnapshot.docs.forEach((snapshot) => {
+    const data = snapshot.data()
+    const slug = typeof data.slug === "string" ? normalizeSlug(data.slug) : typeof data.name === "string" ? normalizeSlug(data.name) : ""
+    if (slug) existingCompanyIds.set(slug, snapshot.id)
+  })
+
+  const categories = await Promise.allSettled(companyIndustries.map(async (industry) => {
+    await runTransaction(db, async (transaction) => {
+      const categoryRef = doc(db, "companyCategories", industry.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""))
+      const existing = await transaction.get(categoryRef)
+      if (!existing.exists()) transaction.set(categoryRef, { name: industry, isDemo: true, updatedAt: serverTimestamp() })
+    })
+  }))
+  const categoryErrors = categories.filter((item) => item.status === "rejected").length
+
+  let nextIndex = 0
+  const workers = Array.from({ length: 6 }, async () => {
+    while (nextIndex < demoCompanies.length) {
+      const company = demoCompanies[nextIndex++]
+      const matchingCompanyId = existingCompanyIds.get(company.slug)
+      if (matchingCompanyId && matchingCompanyId !== company.id) {
+        result.existingCompanies += 1
+        result.completed += 1
+        onProgress({ ...result, failed: [...result.failed] })
+        continue
+      }
+      let companyIsDemo = false
+      try {
+        const created = await runTransaction(db, async (transaction) => {
+          const companyRef = doc(db, "companies", company.id)
+          const existing = await transaction.get(companyRef)
+          if (existing.exists()) return { created: false, isDemo: existing.data().isDemo === true }
+          transaction.set(companyRef, {
+            id: company.id,
+            name: company.name,
+            slug: company.slug,
+            logoUrl: null,
+            coverImage: null,
+            brandColor: company.brandColor,
+            industry: company.industry,
+            description: company.description,
+            about: company.about,
+            businessModel: company.businessModel,
+            benefits: company.benefits,
+            requirements: company.requirements,
+            contractCount: 1,
+            status: "published",
+            verified: false,
+            isDemo: true,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          })
+          return { created: true, isDemo: true }
+        })
+        companyIsDemo = created.isDemo
+        if (created.created) result.createdCompanies += 1
+        else result.existingCompanies += 1
+
+        if (companyIsDemo) {
+          const contractCreated = await runTransaction(db, async (transaction) => {
+            const contractRef = doc(db, "contracts", company.contract.id)
+            const existing = await transaction.get(contractRef)
+            if (existing.exists()) return false
+            transaction.set(contractRef, {
+              id: company.contract.id,
+              companyId: company.id,
+              companyName: company.name,
+              title: company.contract.title,
+              description: company.contract.description,
+              type: company.contract.type,
+              duration: company.contract.duration,
+              price: company.contract.price,
+              currency: company.contract.currency,
+              requirements: company.contract.requirements,
+              terms: "DEMO ONLY. Illustrative sample terms; not a real agreement or investment offer.",
+              status: "open",
+              isPublished: true,
+              isDemo: true,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            })
+            return true
+          })
+          if (contractCreated) result.createdContracts += 1
+          else result.existingContracts += 1
+        }
+      } catch (error) {
+        result.failed.push(`${company.name}: ${error instanceof Error ? error.message : "Firestore write failed"}`)
+      } finally {
+        result.completed += 1
+        onProgress({ ...result, failed: [...result.failed] })
+      }
+    }
+  })
+  await Promise.all(workers)
+
+  result.complete = result.failed.length === 0 && categoryErrors === 0
+  if (result.complete) {
+    await runTransaction(db, async (transaction) => {
+      const markerRef = doc(db, "companyCategories", "demo-company-catalog-v1")
+      transaction.set(markerRef, { status: "complete", source: "fictional-demo-v1", companyCount: demoCompanies.length, updatedAt: serverTimestamp() })
+    })
+  } else if (categoryErrors) {
+    result.failed.push(`${categoryErrors} company categories could not be written; retry the seed to complete them.`)
+  }
+  onProgress({ ...result, failed: [...result.failed] })
+  return result
+}
