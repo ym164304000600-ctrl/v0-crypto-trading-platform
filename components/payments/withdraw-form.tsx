@@ -1,19 +1,19 @@
 "use client"
 
 import { useState } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { addDoc, collection } from "firebase/firestore"
+import { ArrowUpRight, CheckCircle2, Clock3, ShieldCheck, Wallet2 } from "lucide-react"
 import { useAuth } from "@/contexts/auth-context"
 import { useWallet } from "@/hooks/use-wallet"
-import { addDoc, collection } from "firebase/firestore"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { PAYMENT_METHODS, calculateFee, type PaymentMethod } from "@/lib/payment-methods"
 import { db } from "@/lib/firebase"
-import { ArrowUpRight, CheckCircle, Clock, AlertTriangle } from "lucide-react"
-import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/payment-methods"
 
 export function WithdrawForm() {
   const { user } = useAuth()
@@ -22,228 +22,100 @@ export function WithdrawForm() {
   const [amount, setAmount] = useState("")
   const [formData, setFormData] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
-  const [success, setSuccess] = useState(false)
+  const [receipt, setReceipt] = useState<{ id: string; submittedAt: Date; amount: number; methodName: string } | null>(null)
   const [error, setError] = useState("")
   const [showDialog, setShowDialog] = useState(false)
+  const availableBalance = Number(wallet?.egpBalance) || 0
+  const activeMethods = PAYMENT_METHODS.filter((method) => method.isActive && method.id !== "visa")
+  const parsedAmount = Number(amount)
+  const fee = selectedMethod && Number.isFinite(parsedAmount) && parsedAmount > 0 ? calculateFee(parsedAmount, selectedMethod) : 0
 
   const handleMethodSelect = (methodId: string) => {
-    const method = PAYMENT_METHODS.find((m) => m.id === methodId)
-    setSelectedMethod(method || null)
+    setSelectedMethod(activeMethods.find((method) => method.id === methodId) ?? null)
     setFormData({})
     setAmount("")
     setError("")
   }
 
-  const handleFormDataChange = (field: string, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }))
-  }
-
-  const validateForm = (): boolean => {
-    if (!selectedMethod || !amount || !user || !wallet) return false
-
-    const numAmount = Number.parseFloat(amount)
-    if (isNaN(numAmount) || numAmount <= 0) {
-      setError("Please enter a valid amount")
+  const validateForm = () => {
+    if (!selectedMethod || !user || !wallet) {
+      setError("Your wallet is still loading or your session has expired.")
       return false
     }
-
-    if (numAmount < selectedMethod.minAmount || numAmount > selectedMethod.maxAmount) {
-      setError(`Amount must be between ${selectedMethod.minAmount} and ${selectedMethod.maxAmount} EGP`)
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setError("Enter a valid amount greater than zero.")
       return false
     }
-
-    if (numAmount > wallet.egpBalance) {
-      setError("Insufficient balance")
+    if (parsedAmount < selectedMethod.minAmount || parsedAmount > selectedMethod.maxAmount) {
+      setError(`Enter an amount between ${selectedMethod.minAmount.toLocaleString()} and ${selectedMethod.maxAmount.toLocaleString()} EGP.`)
       return false
     }
-
+    if (parsedAmount + fee > availableBalance) {
+      setError("The amount and fee exceed your available balance.")
+      return false
+    }
     for (const field of selectedMethod.fields) {
-      if (field.required && !formData[field.name]) {
-        setError(`Please fill in ${field.label}`)
+      if (field.required && !formData[field.name]?.trim()) {
+        setError(`Enter ${field.label.toLowerCase()}.`)
         return false
       }
     }
-
     return true
   }
 
   const handleWithdraw = async () => {
-    if (!validateForm()) return
-
+    if (!validateForm() || !selectedMethod || !user) return
     setLoading(true)
     setError("")
-
     try {
-      await addDoc(collection(db, "transactions"), {
-        userId: user!.uid,
+      const submittedAt = new Date()
+      const transaction = await addDoc(collection(db, "transactions"), {
+        userId: user.uid,
         type: "withdrawal",
-        amount: Number.parseFloat(amount),
+        amount: parsedAmount,
         currency: "EGP",
-        paymentMethodId: selectedMethod!.id,
-        paymentMethodName: selectedMethod!.name,
+        paymentMethodId: selectedMethod.id,
+        paymentMethodName: selectedMethod.name,
         formData,
         status: "pending",
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        createdAt: submittedAt,
+        updatedAt: submittedAt,
       })
-
-      setSuccess(true)
+      setReceipt({ id: transaction.id, submittedAt, amount: parsedAmount, methodName: selectedMethod.name })
       setShowDialog(false)
-    } catch (err: any) {
-      setError(err.message || "Failed to submit withdrawal")
+    } catch {
+      setError("We could not save your request. Please try again.")
+      setShowDialog(false)
     } finally {
       setLoading(false)
     }
   }
 
-  if (success) {
-    return (
-      <Card>
-        <CardHeader className="text-center">
-          <div className="w-12 h-12 bg-accent/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <CheckCircle className="w-6 h-6 text-accent" />
-          </div>
-          <CardTitle>Withdrawal Submitted Successfully</CardTitle>
-        </CardHeader>
-        <CardContent className="text-center space-y-4">
-          <Alert>
-            <AlertDescription>
-              Your withdrawal request has been submitted and is under review. Funds will be transferred once approved.
-            </AlertDescription>
-          </Alert>
-          <Button onClick={() => setSuccess(false)} variant="outline">
-            Make Another Withdrawal
-          </Button>
-        </CardContent>
-      </Card>
-    )
-  }
-
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ArrowUpRight className="w-5 h-5" />
-          Withdraw Funds
-        </CardTitle>
+    <Card className="overflow-hidden rounded-3xl border-white/10 bg-[#11110f] text-white shadow-[0_24px_90px_-38px_rgba(0,0,0,0.8)]">
+      <CardHeader className="border-b border-white/[0.07] bg-[radial-gradient(ellipse_at_top_right,rgba(201,164,92,0.13),transparent_55%)] px-5 py-6 sm:px-8 sm:py-8">
+        <div className="mb-3 flex size-11 items-center justify-center rounded-2xl border border-[#c9a45c]/25 bg-[#c9a45c]/10 text-[#dfc27c]"><ArrowUpRight className="size-5" /></div>
+        <CardTitle className="font-serif text-2xl font-medium tracking-tight sm:text-3xl">Withdraw funds</CardTitle>
+        <CardDescription className="max-w-lg text-sm leading-6 text-white/55">Review your available balance and submit a withdrawal request to the existing approval flow.</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Balance */}
-        <div className="p-4 rounded-lg bg-primary/5 border border-primary/20">
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">Available Balance</span>
-            <span className="text-2xl font-bold text-primary">
-              {wallet?.egpBalance.toLocaleString() || 0} EGP
-            </span>
-          </div>
-        </div>
-
-        {/* Payment Methods */}
-        <div className="space-y-2">
-          <Label>Select Withdrawal Method</Label>
-          <div className="grid grid-cols-2 gap-3">
-            {PAYMENT_METHODS.filter((m) => m.isActive).map((method) => (
-              <Button
-                key={method.id}
-                type="button"
-                variant={selectedMethod?.id === method.id ? "default" : "outline"}
-                onClick={() => handleMethodSelect(method.id)}
-                className="flex items-center gap-2"
-              >
-                {method.icon}
-                {method.name}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        {/* Method Details */}
-        {selectedMethod && (
-          <>
-            <div className="p-4 border rounded-lg bg-muted/30 space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="font-medium">{selectedMethod.name}</h4>
-                <Badge variant="secondary">
-                  <Clock className="w-3 h-3 mr-1" />
-                  {selectedMethod.settlementTime}
-                </Badge>
-              </div>
-              <p className="text-sm text-muted-foreground">{selectedMethod.instructions}</p>
-            </div>
-
-            {/* Amount */}
-            <div className="space-y-2">
-              <Label>Amount (EGP)</Label>
-              <Input
-                type="number"
-                placeholder={`Min ${selectedMethod.minAmount}, Max ${selectedMethod.maxAmount}`}
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </div>
-
-            {/* Dynamic Fields */}
-            {selectedMethod.fields.map((field) => (
-              <div key={field.name} className="space-y-2">
-                <Label>
-                  {field.label} {field.required && <span className="text-destructive">*</span>}
-                </Label>
-                <Input
-                  type={field.type}
-                  placeholder={field.placeholder}
-                  value={formData[field.name] || ""}
-                  onChange={(e) => handleFormDataChange(field.name, e.target.value)}
-                />
-              </div>
-            ))}
-
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-
-            {/* Submit */}
-            <Dialog open={showDialog} onOpenChange={setShowDialog}>
-              <Button
-                className="w-full"
-                onClick={() => {
-                  if (validateForm()) setShowDialog(true)
-                }}
-              >
-                Withdraw {amount ? Number(amount).toLocaleString() : ""} EGP
-              </Button>
-
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Confirm Withdrawal</DialogTitle>
-                  <DialogDescription>
-                    Please confirm your withdrawal request. Once submitted, it will be reviewed by our team.
-                  </DialogDescription>
-                </DialogHeader>
-
-                <div className="space-y-4">
-                  <div className="p-3 rounded-lg bg-muted/50">
-                    <p><strong>Amount:</strong> {amount} EGP</p>
-                    <p><strong>Method:</strong> {selectedMethod.name}</p>
-                    <p><strong>Processing:</strong> {selectedMethod.settlementTime}</p>
-                  </div>
-
-                  <Alert>
-                    <AlertTriangle className="w-4 h-4" />
-                    <AlertDescription>
-                      Make sure details are correct. This request cannot be cancelled once submitted.
-                    </AlertDescription>
-                  </Alert>
-
-                  <Button onClick={handleWithdraw} disabled={loading} className="w-full">
-                    {loading ? "Processing..." : "Confirm Withdrawal"}
-                  </Button>
-                </div>
-              </DialogContent>
-            </Dialog>
-          </>
-        )}
+      <CardContent className="space-y-7 px-5 py-6 sm:px-8 sm:py-8">
+        {receipt ? <div className="space-y-6 text-center">
+          <div className="mx-auto flex size-14 items-center justify-center rounded-full border border-emerald-400/20 bg-emerald-400/10 text-emerald-300"><CheckCircle2 className="size-7" /></div>
+          <div><h3 className="text-xl font-semibold">Request submitted</h3><p className="mt-2 text-sm text-white/55">Your withdrawal is pending review. It is not complete until the backend confirms processing.</p></div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4 text-left"><div className="flex items-center justify-between gap-3"><span className="text-sm text-white/55">Status</span><Badge className="gap-1.5 border border-amber-300/20 bg-amber-300/[0.08] text-amber-200 hover:bg-amber-300/[0.08]"><Clock3 className="size-3.5" />Pending</Badge></div><div className="mt-4 grid grid-cols-2 gap-4 text-sm"><div><p className="text-xs text-white/40">Amount</p><p className="mt-1 font-medium">EGP {receipt.amount.toLocaleString()}</p></div><div><p className="text-xs text-white/40">Method</p><p className="mt-1 font-medium">{receipt.methodName}</p></div><div className="col-span-2"><p className="text-xs text-white/40">Transaction ID</p><p className="mt-1 break-all font-mono text-xs text-[#dfc27c]">{receipt.id}</p></div><div className="col-span-2"><p className="text-xs text-white/40">Submitted</p><p className="mt-1">{receipt.submittedAt.toLocaleString()}</p></div></div></div>
+          <Button variant="outline" className="h-11 w-full rounded-xl border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08]" onClick={() => { setReceipt(null); setSelectedMethod(null) }}>Make another request</Button>
+        </div> : <>
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#c9a45c]/20 bg-gradient-to-br from-[#c9a45c]/[0.09] to-transparent p-4 sm:p-5"><div className="flex items-center gap-3"><span className="flex size-10 items-center justify-center rounded-xl border border-[#c9a45c]/20 bg-[#c9a45c]/10 text-[#dfc27c]"><Wallet2 className="size-5" /></span><div><p className="text-xs text-white/50">Available to withdraw</p><p className="mt-1 text-xl font-semibold tabular-nums">EGP {availableBalance.toLocaleString()}</p></div></div><ShieldCheck className="size-5 text-[#dfc27c]/70" /></div>
+          <section className="space-y-3"><div><h3 className="text-sm font-semibold">Payout method</h3><p className="mt-1 text-xs text-white/45">Choose from the methods configured for withdrawals.</p></div><div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">{activeMethods.map((method) => <button key={method.id} type="button" aria-pressed={selectedMethod?.id === method.id} onClick={() => handleMethodSelect(method.id)} className={`flex min-h-[78px] flex-col items-start justify-center gap-2 rounded-2xl border px-3.5 py-3 text-left transition-all ${selectedMethod?.id === method.id ? "border-[#d0b36b]/70 bg-[#c9a45c]/[0.09] text-[#dfc27c]" : "border-white/10 bg-white/[0.025] text-white hover:border-white/20"}`}><span className="text-sm font-semibold">{method.name}</span><span className="text-[10px] text-white/45">{method.settlementTime}</span></button>)}</div></section>
+          {selectedMethod && <>
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm font-semibold">{selectedMethod.name}</p><p className="mt-1 max-w-md text-xs leading-5 text-white/50">{selectedMethod.instructions}</p></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-white/60">{selectedMethod.settlementTime}</span></div><div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/[0.07] pt-3 text-xs"><div><p className="text-white/40">Limits</p><p className="mt-1 text-white/80">EGP {selectedMethod.minAmount.toLocaleString()}–{selectedMethod.maxAmount.toLocaleString()}</p></div><div><p className="text-white/40">Fee</p><p className="mt-1 text-white/80">{selectedMethod.feeType === "fixed" ? `EGP ${selectedMethod.fee}` : `${selectedMethod.fee}%`}</p></div></div></div>
+            <div className="space-y-2"><Label htmlFor="withdraw-amount" className="text-xs text-white/65">Amount (EGP)</Label><Input id="withdraw-amount" inputMode="decimal" type="number" min={selectedMethod.minAmount} max={selectedMethod.maxAmount} step="0.01" value={amount} onChange={(event) => { setAmount(event.target.value); setError("") }} placeholder="0.00" className="h-12 rounded-xl border-white/10 bg-white/[0.04] text-white placeholder:text-white/25 focus-visible:border-[#c9a45c]/50 focus-visible:ring-[#c9a45c]/20" /></div>
+            <div className="grid gap-4 sm:grid-cols-2">{selectedMethod.fields.map((field) => <div key={field.name} className="space-y-2"><Label htmlFor={`withdraw-${field.name}`} className="text-xs text-white/65">{field.label}{field.required && <span className="text-amber-300"> *</span>}</Label><Input id={`withdraw-${field.name}`} type={field.type === "password" ? "password" : "text"} autoComplete="off" required={field.required} placeholder={field.placeholder} value={formData[field.name] || ""} onChange={(event) => setFormData((current) => ({ ...current, [field.name]: event.target.value }))} className="h-12 rounded-xl border-white/10 bg-white/[0.04] text-white placeholder:text-white/25 focus-visible:border-[#c9a45c]/50 focus-visible:ring-[#c9a45c]/20" /></div>)}</div>
+            <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3"><div className="flex items-center justify-between text-xs"><span className="text-white/50">Estimated processing fee</span><span className="text-white/80">EGP {fee.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span></div><div className="mt-2 flex items-center justify-between text-xs"><span className="text-white/50">Total requested from balance</span><span className="font-medium text-white">EGP {(parsedAmount > 0 ? parsedAmount + fee : 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span></div></div>
+            {error && <Alert variant="destructive" className="border-red-400/20 bg-red-400/[0.06] text-red-200"><AlertDescription>{error}</AlertDescription></Alert>}
+            <Dialog open={showDialog} onOpenChange={setShowDialog}><Button type="button" onClick={() => { if (validateForm()) setShowDialog(true) }} className="h-12 w-full rounded-xl bg-gradient-to-r from-[#c5a25b] to-[#e0c780] font-semibold text-[#17140e] shadow-[0_8px_26px_-12px_rgba(201,164,92,0.75)] hover:brightness-105">Review withdrawal</Button><DialogContent className="border-white/10 bg-[#151512] text-white sm:max-w-md"><DialogHeader><DialogTitle>Confirm withdrawal</DialogTitle><DialogDescription className="text-white/55">This creates a pending request for review. No funds are sent until your request is processed.</DialogDescription></DialogHeader><div className="space-y-4"><div className="rounded-xl border border-white/10 bg-white/[0.04] p-4 text-sm"><div className="flex justify-between gap-3"><span className="text-white/50">Amount</span><span>EGP {parsedAmount.toLocaleString()}</span></div><div className="mt-2 flex justify-between gap-3"><span className="text-white/50">Method</span><span>{selectedMethod.name}</span></div><div className="mt-2 flex justify-between gap-3"><span className="text-white/50">Fee</span><span>EGP {fee.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span></div><div className="mt-2 flex justify-between gap-3"><span className="text-white/50">Processing estimate</span><span>{selectedMethod.settlementTime}</span></div></div><Alert className="border-amber-300/15 bg-amber-300/[0.05] text-amber-100"><AlertDescription className="text-xs leading-5">Destination details will be submitted securely with your request. Verify them before confirming.</AlertDescription></Alert>{error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}<Button onClick={handleWithdraw} disabled={loading} className="h-11 w-full rounded-xl bg-gradient-to-r from-[#c5a25b] to-[#e0c780] font-semibold text-[#17140e] hover:brightness-105">{loading ? "Submitting…" : "Confirm request"}</Button></div></DialogContent></Dialog>
+          </>}
+        </>}
       </CardContent>
     </Card>
   )
