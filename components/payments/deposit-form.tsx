@@ -53,8 +53,8 @@ export function DepositForm() {
       return
     }
     const parsedAmount = Number(amount)
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      toast({ variant: "destructive", title: "Check the amount", description: "Enter a valid amount greater than zero." })
+    if (!Number.isFinite(parsedAmount) || parsedAmount < 700 || parsedAmount > 20000) {
+      toast({ variant: "destructive", title: "Check the amount", description: "Deposits must be between EGP 700 and EGP 20,000." })
       return
     }
     if (!fromNumber.trim() || !reference.trim()) {
@@ -112,6 +112,7 @@ export function DepositForm() {
           </div>
         ) : (
           <>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#c9a45c]/20 bg-gradient-to-r from-[#c9a45c]/[0.08] to-transparent px-4 py-3.5"><div><p className="text-xs font-medium text-white/75">Deposit limits</p><p className="mt-1 text-[11px] text-white/45">Choose an amount within the supported range</p></div><p className="text-xs font-semibold tabular-nums text-[#dfc27c]">700 – 20,000 EGP</p></div>
             <section aria-labelledby="deposit-method-heading" className="space-y-3">
               <div className="flex items-end justify-between gap-3"><div><h3 id="deposit-method-heading" className="text-sm font-semibold">Select a method</h3><p className="mt-1 text-xs text-white/45">Payment methods remain locked until their provider setup is verified.</p></div><span className="text-[10px] uppercase tracking-[0.18em] text-[#c9a45c]">01 / 02</span></div>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
@@ -136,7 +137,7 @@ export function DepositForm() {
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="flex items-end justify-between gap-2"><div><h3 className="text-sm font-semibold">Transfer details</h3><p className="mt-1 text-xs text-white/45">Enter the details shown on your payment receipt.</p></div><span className="text-[10px] uppercase tracking-[0.18em] text-[#c9a45c]">02 / 02</span></div>
-                <div className="space-y-2"><Label htmlFor="deposit-amount" className="text-xs text-white/65">Amount (EGP)</Label><Input id="deposit-amount" inputMode="decimal" type="number" min="0.01" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" className="h-12 rounded-xl border-white/10 bg-white/[0.04] text-base text-white placeholder:text-white/25 focus-visible:border-[#c9a45c]/50 focus-visible:ring-[#c9a45c]/20" /></div>
+                <div className="space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><Label htmlFor="deposit-amount" className="text-xs text-white/65">Amount (EGP)</Label><span className="text-[11px] text-[#dfc27c]">Min 700 · Max 20,000 EGP</span></div><Input id="deposit-amount" inputMode="decimal" type="number" min="700" max="20000" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="700.00" aria-describedby="deposit-amount-hint" className="h-12 rounded-xl border-white/10 bg-white/[0.04] text-base text-white placeholder:text-white/25 focus-visible:border-[#c9a45c]/50 focus-visible:ring-[#c9a45c]/20" /><div id="deposit-amount-hint" className="flex flex-wrap gap-2">{[700, 1500, 5000, 10000].map((preset) => <button key={preset} type="button" onClick={() => setAmount(String(preset))} className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs tabular-nums text-white/70 transition-colors hover:border-[#c9a45c]/40 hover:text-[#efd99d]">{preset.toLocaleString()} EGP</button>)}</div></div>
                 <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="deposit-sender" className="text-xs text-white/65">Your sending number or account</Label><Input id="deposit-sender" required value={fromNumber} onChange={(event) => setFromNumber(event.target.value)} placeholder="Number or account ID" className="h-12 rounded-xl border-white/10 bg-white/[0.04] text-white placeholder:text-white/25 focus-visible:border-[#c9a45c]/50 focus-visible:ring-[#c9a45c]/20" /></div><div className="space-y-2"><Label htmlFor="deposit-reference" className="text-xs text-white/65">Transfer reference</Label><Input id="deposit-reference" required value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference / confirmation code" className="h-12 rounded-xl border-white/10 bg-white/[0.04] text-white placeholder:text-white/25 focus-visible:border-[#c9a45c]/50 focus-visible:ring-[#c9a45c]/20" /></div></div>
                 <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3 text-xs leading-5 text-white/50">Requests are recorded as pending. Submitting details does not confirm payment or change your wallet balance. Payment proof upload is not supported by the current workflow.</div>
                 <Button type="submit" disabled={loading} className="h-12 w-full rounded-xl bg-gradient-to-r from-[#c5a25b] to-[#e0c780] font-semibold text-[#17140e] shadow-[0_8px_26px_-12px_rgba(201,164,92,0.75)] hover:brightness-105 disabled:opacity-60">{loading ? "Submitting request…" : "Submit for review"}</Button>
