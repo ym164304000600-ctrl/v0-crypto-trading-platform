@@ -76,11 +76,18 @@ export function TransactionHistory() {
       case "pending":
         return (
           <Badge variant="secondary" className="bg-orange-100 text-orange-700">
-            Pending
+            Pending review
           </Badge>
         )
+      case "under_review":
+        return <Badge variant="secondary" className="bg-orange-100 text-orange-700">Under review</Badge>
+      case "approved":
+        return <Badge variant="secondary" className="bg-blue-100 text-blue-700">Approved</Badge>
+      case "processing":
+        return <Badge variant="secondary" className="bg-blue-100 text-blue-700">Processing</Badge>
+      case "rejected":
       case "failed":
-        return <Badge variant="destructive">Failed</Badge>
+        return <Badge variant="destructive">{status === "rejected" ? "Rejected" : "Failed"}</Badge>
       case "cancelled":
         return <Badge variant="outline">Cancelled</Badge>
       default:
