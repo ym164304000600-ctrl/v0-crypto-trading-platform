@@ -1,4 +1,8 @@
+"use client"
+
 import Link from "next/link"
+import { useAuth } from "@/contexts/auth-context"
+import DashboardPage from "@/app/dashboard/page"
 import { Button } from "@/components/ui/button"
 import { ArrowRight, BriefcaseBusiness, Building2, Check, ChevronRight, CircleHelp, Compass, ShieldCheck } from "lucide-react"
 
@@ -9,6 +13,9 @@ const highlights = [
 ]
 
 export default function HomePage() {
+  const { user, loading } = useAuth()
+  if (loading) return <main className="flex min-h-screen items-center justify-center bg-background"><span className="size-8 animate-spin rounded-full border-b-2 border-primary" aria-label="Loading account" /></main>
+  if (user) return <DashboardPage />
   return <main className="min-h-screen overflow-hidden bg-background">
     <header className="relative z-10 border-b border-border/70 bg-background/75 backdrop-blur-xl"><div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6"><Link href="/" className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Compass className="size-5" /></span><span className="font-semibold tracking-tight">Cairo Exchange<span className="ml-2 hidden text-xs font-medium text-muted-foreground sm:inline">BUSINESS NETWORK</span></span></Link><nav aria-label="Main navigation" className="flex items-center gap-2"><Link href="/markets" className="hidden rounded-lg px-3 py-2 text-sm text-muted-foreground hover:text-foreground sm:block">Marketplace</Link><Link href="/auth/login"><Button variant="ghost" size="sm">Log in</Button></Link><Link href="/auth/register"><Button size="sm">Create account <ArrowRight className="ml-2 size-4" /></Button></Link></nav></div></header>
     <section className="relative mx-auto max-w-7xl px-4 pb-16 pt-16 sm:px-6 sm:pb-24 sm:pt-24"><div className="pointer-events-none absolute -right-28 -top-16 size-[380px] rounded-full bg-primary/10 blur-[100px]"/><div className="relative grid items-center gap-12 lg:grid-cols-[1.1fr_.9fr]"><div><div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary"><span className="size-1.5 rounded-full bg-primary"/>A clearer way to find your next business partnership</div><h1 className="mt-7 max-w-3xl text-4xl font-semibold leading-[1.08] tracking-[-0.055em] sm:text-6xl">Meet the companies.<br/><span className="text-primary">Find the right contract.</span></h1><p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">A practical marketplace for discovering businesses and exploring the opportunities they publish—without the noise.</p><div className="mt-8 flex flex-col gap-3 sm:flex-row"><Link href="/markets"><Button size="lg" className="w-full sm:w-auto">Explore companies <ArrowRight className="ml-2 size-4"/></Button></Link><Link href="/auth/register"><Button size="lg" variant="outline" className="w-full sm:w-auto">Create an account <ChevronRight className="ml-2 size-4"/></Button></Link></div><div className="mt-8 flex items-center gap-2 text-xs leading-5 text-muted-foreground"><Check className="size-4 shrink-0 text-primary"/>Review every opportunity on its own terms.</div></div>

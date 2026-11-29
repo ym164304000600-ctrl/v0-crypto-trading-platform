@@ -23,7 +23,7 @@ type Contract = {
 type SubmitResult = { applicationId: string; status: string; remainingBalance?: number; totalDebit?: number; alreadySubmitted: boolean }
 
 const PLATFORM_MIN = 500
-const PLATFORM_MAX = 280000
+const PLATFORM_MAX = 300000
 const money = (value: number) => `EGP ${value.toLocaleString("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 export default function ContractDetailsPage() {

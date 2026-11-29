@@ -15,6 +15,7 @@ type Company = {
   id: string
   name?: string
   industry?: string
+  country?: string
   description?: string
   logoUrl?: string
   brandColor?: string
@@ -50,6 +51,8 @@ export function OpportunityMarketplace({ compact = false }: { compact?: boolean 
   const [availableCategories, setAvailableCategories] = useState<string[]>(companyIndustries)
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState("All industries")
+  const [countryFilter, setCountryFilter] = useState("all")
+  const [page, setPage] = useState(1)
   const [priceFilter, setPriceFilter] = useState("all")
   const [contractType, setContractType] = useState("all")
   const [returnCategoryFilter, setReturnCategoryFilter] = useState("all")
@@ -112,13 +115,17 @@ export function OpportunityMarketplace({ compact = false }: { compact?: boolean 
       const matchesContractFilters = priceFilter === "all" && contractType === "all" && returnCategoryFilter === "all" || matchingContracts.length > 0
       return (!query || `${company.name ?? ""} ${company.industry ?? ""} ${company.description ?? ""}`.toLowerCase().includes(query))
         && (category === "All industries" || company.industry === category)
+        && (countryFilter === "all" || (countryFilter === "egypt" ? (company.country ?? "").toLowerCase() === "egypt" : (company.country ?? "").toLowerCase() !== "egypt"))
         && matchesContractFilters
     })
     if (sort === "opportunities") list.sort((a, b) => contracts.filter((c) => c.companyId === b.id).length - contracts.filter((c) => c.companyId === a.id).length)
     if (sort === "newest") list.sort((a, b) => (b.createdAt?.toDate?.().getTime() ?? 0) - (a.createdAt?.toDate?.().getTime() ?? 0))
     if (sort === "name") list.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))
     return compact ? list.slice(0, 3) : list
-  }, [companies, contracts, search, category, priceFilter, contractType, returnCategoryFilter, sort, compact])
+  }, [companies, contracts, search, category, countryFilter, priceFilter, contractType, returnCategoryFilter, sort, compact])
+  const pageCount = Math.max(1, Math.ceil(visibleCompanies.length / 24))
+  const pageCompanies = compact ? visibleCompanies : visibleCompanies.slice((page - 1) * 24, page * 24)
+  useEffect(() => setPage(1), [search, category, countryFilter, priceFilter, contractType, returnCategoryFilter, sort])
   const categories = useMemo(() => ["All industries", ...availableCategories], [availableCategories])
 
   return (
@@ -144,6 +151,12 @@ export function OpportunityMarketplace({ compact = false }: { compact?: boolean 
             {categories.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
         </label>
+        <label>
+          <span className="sr-only">Filter by company location</span>
+          <select value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <option value="all">All countries</option><option value="egypt">Egyptian companies</option><option value="international">International companies</option>
+          </select>
+        </label>
         <label className="relative">
           <span className="sr-only">Filter by contract cost</span>
           <SlidersHorizontal aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -167,13 +180,13 @@ export function OpportunityMarketplace({ compact = false }: { compact?: boolean 
           </select>
         </label>
       </div>
-      {!compact && !loading && !authLoading && firebaseUser && !loadError && <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground"><span>{visibleCompanies.length} shown of {companies.length} companies</span><label className="flex items-center gap-2"><ArrowDownUp aria-hidden="true" className="size-4" /><span className="sr-only">Sort companies</span><select value={sort} onChange={(event) => setSort(event.target.value)} className="max-w-36 bg-transparent text-foreground"><option value="newest">Newest</option><option value="opportunities">Most opportunities</option><option value="name">Company name</option></select></label></div>}
+      {!compact && !loading && !authLoading && firebaseUser && !loadError && <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground"><span>Showing {visibleCompanies.length ? (page - 1) * 24 + 1 : 0}–{Math.min(page * 24, visibleCompanies.length)} of {visibleCompanies.length} matching · {companies.length} total</span><label className="flex items-center gap-2"><ArrowDownUp aria-hidden="true" className="size-4" /><span className="sr-only">Sort companies</span><select value={sort} onChange={(event) => setSort(event.target.value)} className="max-w-36 bg-transparent text-foreground"><option value="newest">Newest</option><option value="opportunities">Most opportunities</option><option value="name">Company name</option></select></label></div>}
 
       {loading || authLoading ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Loading companies">{[0, 1, 2].slice(0, compact ? 3 : 3).map((item) => <div key={item} className="h-56 animate-pulse rounded-2xl border border-border/60 bg-card/60" />)}</div>
         : !firebaseUser ? <div className="rounded-2xl border border-dashed border-border p-8 text-center sm:p-10"><span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Building2 className="size-5" /></span><h3 className="mt-4 font-semibold">Sign in to browse companies</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Company listings are read using your authenticated Firebase account and its existing Firestore permissions.</p><Link href="/auth/login"><Button className="mt-4">Sign in to continue</Button></Link></div>
         : loadError ? <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-center sm:p-8"><p className="font-medium">Company listings could not be loaded.</p><p className="mt-1 text-sm text-muted-foreground">Firestore reported: {loadError}</p><Button className="mt-4" variant="outline" onClick={() => window.location.reload()}>Retry connection</Button></div>
-        : visibleCompanies.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-10 text-center"><span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Building2 className="size-5" /></span><h3 className="mt-4 font-semibold">{companies.length ? "No companies match those filters" : "New opportunities are on the way"}</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{companies.length ? "Try a different search or clear your filters." : "Published company profiles and contract listings will appear here when they are added by the platform team."}</p>{companies.length > 0 && <Button className="mt-4" variant="outline" onClick={() => { setSearch(""); setCategory("All industries"); setPriceFilter("all"); setContractType("all"); setReturnCategoryFilter("all") }}>Clear filters</Button>}</div>
-        : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{visibleCompanies.map((company) => {
+        : visibleCompanies.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-10 text-center"><span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Building2 className="size-5" /></span><h3 className="mt-4 font-semibold">{companies.length ? "No companies match those filters" : "New opportunities are on the way"}</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{companies.length ? "Try a different search or clear your filters." : "Published company profiles and contract listings will appear here when they are added by the platform team."}</p>{companies.length > 0 && <Button className="mt-4" variant="outline" onClick={() => { setSearch(""); setCategory("All industries"); setCountryFilter("all"); setPriceFilter("all"); setContractType("all"); setReturnCategoryFilter("all") }}>Clear filters</Button>}</div>
+        : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{pageCompanies.map((company) => {
           const available = contracts.filter((contract) => contract.companyId === company.id)
           const freeCount = available.filter((contract) => contract.price != null && Number(contract.price) === 0).length
           const paidCount = available.filter((contract) => contract.price != null && Number(contract.price) > 0).length
@@ -193,6 +206,7 @@ export function OpportunityMarketplace({ compact = false }: { compact?: boolean 
             <Link href={`/companies/${company.id}`} className="mt-4"><Button variant="outline" className="w-full justify-between">View company <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></Button></Link>
           </article>
         })}</div>}
+      {!compact && !loading && firebaseUser && !loadError && visibleCompanies.length > 24 && <nav aria-label="Company results pages" className="flex items-center justify-center gap-3"><Button variant="outline" size="sm" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1}>Previous</Button><span aria-live="polite" className="text-sm text-muted-foreground">Page {page} of {pageCount}</span><Button variant="outline" size="sm" onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={page >= pageCount}>Next</Button></nav>}
     </section>
   )
 }

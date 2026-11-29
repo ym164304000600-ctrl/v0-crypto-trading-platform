@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { Navigation } from "@/components/navigation"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -15,6 +15,9 @@ import { CreditCard, ArrowDownLeft, ArrowUpRight, History, Wallet } from "lucide
 export default function PaymentsPage() {
   const { user, loading } = useAuth()
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const requestedTab = searchParams.get("tab")
+  const defaultTab = requestedTab === "withdraw" || requestedTab === "history" ? requestedTab : "deposit"
   const [balance, setBalance] = useState(0)
   const [totalDeposits, setTotalDeposits] = useState(0)
   const [totalWithdrawals, setTotalWithdrawals] = useState(0)
@@ -93,7 +96,7 @@ export default function PaymentsPage() {
 
         {/* Main Content */}
         <main className="container mx-auto px-4 py-8">
-          <Tabs defaultValue="deposit" className="space-y-8">
+          <Tabs key={defaultTab} defaultValue={defaultTab} className="space-y-8">
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="deposit" className="flex items-center gap-2">
                 <ArrowDownLeft className="w-4 h-4" />

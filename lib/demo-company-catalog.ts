@@ -2,7 +2,7 @@ import { collection, doc, getDocs, runTransaction, serverTimestamp } from "fireb
 import { auth, db } from "@/lib/firebase"
 
 const catalog: Array<{ industry: string; names: string[]; focus: string }> = [
-  { industry: "Technology", focus: "digital infrastructure and technology services", names: ["Nexora Technologies", "QuantumGrid", "Vertex Digital", "NovaStack"] },
+  { industry: "Technology", focus: "digital infrastructure and technology services", names: ["Nexora Technologies", "QuantumGrid", "Vertex Digital", "NovaStack", "شركة النور للتقنية (Nour Tech 01)", "شركة المستقبل الرقمي (Future Digital 02)", "شركة القاهرة للبرمجيات (Cairo Software 03)", "شركة الابتكار المصري (Egypt Innovation 04)", "شركة بوابة النيل التقنية (Nile Tech 05)", "شركة رؤية للأنظمة (Vision Systems 06)", "شركة دلتا للحلول الرقمية (Delta Digital 07)", "شركة أفق للبيانات (Horizon Data 08)", "شركة الإسكندرية للذكاء الاصطناعي (Alex AI 09)", "شركة مسار للحوسبة (Masar Cloud 10)", "شركة جسور التكنولوجيا (Bridges Tech 11)", "شركة نبض للاتصالات (Pulse Networks 12)", "شركة رمال للأمن السيبراني (Rimal Security 13)", "شركة مدار للابتكار (Madar Labs 14)", "شركة خطوة للحلول الذكية (Khotwa Smart 15)", "شركة وادي للتقنيات (Wadi Technologies 16)"] },
   { industry: "Artificial Intelligence", focus: "responsible applied AI and machine-learning tools", names: ["NeuralBridge", "Cognitive Harbor", "ModelSpring AI", "SignalFoundry"] },
   { industry: "Software", focus: "business software and workflow products", names: ["BlueCore Systems", "ApexByte", "CloudNova", "DataForge"] },
   { industry: "E-Commerce", focus: "online commerce and digital retail operations", names: ["MarketNova", "ShopSphere", "UrbanCart", "NextWave Commerce"] },
@@ -73,8 +73,8 @@ export const demoCompanies = expandedCatalog.flatMap(({ industry, names, focus }
     const returnCategory = hash % 3 === 0 ? "low" : hash % 3 === 1 ? "medium" : "high"
     const simulatedReturnPercent = returnCategory === "low" ? 2.5 + (hash % 26) / 10 : returnCategory === "medium" ? 5.5 + (hash % 46) / 10 : 10 + (hash % 51) / 10
     const durationMonths = [3, 6, 12][Math.floor(hash / 3) % 3]
-    const minimumAmount = 500 + (hash % 5) * 500
-    const maximumAmount = Math.min(280000, Math.max(minimumAmount, [25000, 60000, 120000, 200000, 280000][Math.floor(hash / 5) % 5]))
+    const minimumAmount = [500, 750, 1000, 2000, 5000, 10000, 25000, 50000, 100000, 150000, 200000, 250000, 300000][hash % 13]
+    const maximumAmount = Math.min(300000, Math.max(minimumAmount, [25000, 60000, 120000, 200000, 250000, 300000][Math.floor(hash / 5) % 6]))
     const commissionPercent = [0, 1.5, 2][Math.floor(hash / 7) % 3]
     const feeAmount = [0, 50, 100][Math.floor(hash / 11) % 3]
     const payoutPeriod = ["monthly", "quarterly", "at maturity"][Math.floor(hash / 13) % 3]
@@ -85,7 +85,7 @@ export const demoCompanies = expandedCatalog.flatMap(({ industry, names, focus }
       industry,
       focus,
       description: `${profileDescriptions[index % profileDescriptions.length]} Sample focus: ${focus}. This is fictional demo content, not a verified business profile.`,
-      country: index % 5 === 0 ? "United Arab Emirates" : index % 4 === 0 ? "United Kingdom" : index % 3 === 0 ? "United States" : "Egypt",
+      country: /[\u0600-\u06FF]/.test(name) || index % 4 !== 0 && index % 3 !== 0 ? "Egypt" : index % 5 === 0 ? "United Arab Emirates" : index % 4 === 0 ? "United Kingdom" : "United States",
       about: `${name} is a fictional company profile created for marketplace demonstration. Its sample business activity centers on ${focus}. No real-world company, customer relationship, or commercial activity is represented.`,
       businessModel: `Demo profile illustrating a ${industry.toLowerCase()} service model. Replace this text with independently verified company information before publishing a real business profile.`,
       benefits: ["Clear scope and deliverables", "Defined partner communication", "Transparent review checkpoints"],
@@ -129,7 +129,7 @@ export async function seedDemoCompanyCatalog(onProgress: (progress: SeedProgress
 
   const result: SeedProgress = { completed: 0, total: demoCompanies.length, createdCompanies: 0, existingCompanies: 0, createdContracts: 0, existingContracts: 0, failed: [], complete: false }
   const categorySeed = await runTransaction(db, async (transaction) => {
-    const markerRef = doc(db, "companyCategories", "demo-company-catalog-v2")
+    const markerRef = doc(db, "companyCategories", "demo-company-catalog-v3")
     const marker = await transaction.get(markerRef)
     if (marker.exists() && marker.data().status === "complete") return "complete" as const
     transaction.set(markerRef, { status: "seeding", source: "fictional-demo-v2", updatedAt: serverTimestamp() })
@@ -281,7 +281,7 @@ export async function seedDemoCompanyCatalog(onProgress: (progress: SeedProgress
   result.complete = result.failed.length === 0 && categoryErrors === 0
   if (result.complete) {
     await runTransaction(db, async (transaction) => {
-      const markerRef = doc(db, "companyCategories", "demo-company-catalog-v2")
+      const markerRef = doc(db, "companyCategories", "demo-company-catalog-v3")
       transaction.set(markerRef, { status: "complete", source: "fictional-demo-v2", companyCount: demoCompanies.length, updatedAt: serverTimestamp() })
     })
   } else if (categoryErrors) {

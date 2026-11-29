@@ -5,7 +5,7 @@ import { HttpsError, onCall } from "firebase-functions/v2/https"
 initializeApp()
 const firestore = getFirestore()
 const MIN_CONTRACT_AMOUNT = 500
-const MAX_CONTRACT_AMOUNT = 280000
+const MAX_CONTRACT_AMOUNT = 300000
 
 export const submitContractApplication = onCall({ region: "us-central1" }, async (request) => {
   const uid = request.auth?.uid
@@ -20,7 +20,7 @@ export const submitContractApplication = onCall({ region: "us-central1" }, async
     throw new HttpsError("invalid-argument", "Choose a valid contract.")
   }
   if (typeof amount !== "number" || !Number.isFinite(amount) || Math.round(amount * 100) !== amount * 100 || amount < MIN_CONTRACT_AMOUNT || amount > MAX_CONTRACT_AMOUNT) {
-    throw new HttpsError("invalid-argument", "Contract amount must be between EGP 500 and EGP 280,000.")
+    throw new HttpsError("invalid-argument", "Contract amount must be between EGP 500 and EGP 300,000.")
   }
   if (confirmed !== true) throw new HttpsError("failed-precondition", "Review and confirm the contract terms first.")
 
