@@ -11,13 +11,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useToast } from "@/components/ui/use-toast"
 import { db } from "@/lib/firebase"
-import { DEPOSIT_RECEIVING_NUMBER } from "@/lib/payment-config"
+import { DEPOSIT_RECEIVING_NUMBER, VERIFIED_DEPOSIT_METHODS } from "@/lib/payment-config"
 import { cn } from "@/lib/utils"
 
 const paymentMethods = [
-  { id: "vodafone_cash", name: "Vodafone Cash", network: "Mobile wallet", icon: Smartphone, tint: "text-red-400", available: true },
-  { id: "orange_cash", name: "Orange Cash", network: "Mobile wallet", icon: Smartphone, tint: "text-orange-400", available: true },
-  { id: "instapay", name: "InstaPay", network: "Instant transfer", icon: Landmark, tint: "text-violet-300", available: true },
+  { id: "vodafone_cash", name: "Vodafone Cash", network: "Mobile wallet", icon: Smartphone, tint: "text-red-400", available: VERIFIED_DEPOSIT_METHODS.vodafone_cash },
+  { id: "orange_cash", name: "Orange Cash", network: "Mobile wallet", icon: Smartphone, tint: "text-orange-400", available: VERIFIED_DEPOSIT_METHODS.orange_cash },
+  { id: "instapay", name: "InstaPay", network: "Instant transfer", icon: Landmark, tint: "text-violet-300", available: VERIFIED_DEPOSIT_METHODS.instapay },
   { id: "visa", name: "Visa card", network: "Payment gateway", icon: CreditCard, tint: "text-sky-300", available: false },
   { id: "fawry", name: "Fawry", network: "Merchant code required", icon: WalletCards, tint: "text-amber-300", available: false },
 ] as const
@@ -113,7 +113,7 @@ export function DepositForm() {
         ) : (
           <>
             <section aria-labelledby="deposit-method-heading" className="space-y-3">
-              <div className="flex items-end justify-between gap-3"><div><h3 id="deposit-method-heading" className="text-sm font-semibold">Select a method</h3><p className="mt-1 text-xs text-white/45">Available methods require manual payment verification.</p></div><span className="text-[10px] uppercase tracking-[0.18em] text-[#c9a45c]">01 / 02</span></div>
+              <div className="flex items-end justify-between gap-3"><div><h3 id="deposit-method-heading" className="text-sm font-semibold">Select a method</h3><p className="mt-1 text-xs text-white/45">Payment methods remain locked until their provider setup is verified.</p></div><span className="text-[10px] uppercase tracking-[0.18em] text-[#c9a45c]">01 / 02</span></div>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 {paymentMethods.map((item) => {
                   const Icon = item.icon
@@ -121,11 +121,11 @@ export function DepositForm() {
                   return <button key={item.id} type="button" disabled={!item.available} aria-pressed={active} aria-label={`${item.name}${item.available ? "" : ", unavailable"}`} onClick={() => setMethod(item.id)} className={cn("relative flex min-h-[104px] flex-col items-start justify-between rounded-2xl border p-3.5 text-left transition-all duration-200", active ? "border-[#d0b36b]/70 bg-[#c9a45c]/[0.09] shadow-[0_0_24px_-12px_rgba(201,164,92,0.7)]" : "border-white/10 bg-white/[0.025] hover:border-white/20", !item.available && "cursor-not-allowed opacity-45")}>
                     <div className="flex w-full items-center justify-between"><Icon className={cn("size-5", item.tint)} />{active && <Check className="size-4 text-[#dfc27c]" />}</div>
                     <div><span className="block text-xs font-semibold leading-5">{item.name}</span><span className="block text-[10px] text-white/40">{item.available ? item.network : "Not configured"}</span></div>
-                    {!item.available && <span className="absolute right-2 top-2 rounded-full bg-white/[0.07] px-2 py-0.5 text-[9px] uppercase tracking-wide text-white/50">Unavailable</span>}
+                    {!item.available && <span className="absolute right-2 top-2 rounded-full bg-white/[0.07] px-2 py-0.5 text-[9px] uppercase tracking-wide text-white/50">{item.id === "visa" || item.id === "fawry" ? "Not configured" : "Verify first"}</span>}
                   </button>
                 })}
               </div>
-              <p className="text-[11px] leading-5 text-white/40">Card processing is not connected and Fawry merchant details are not configured, so these options cannot accept payments yet.</p>
+              <p className="text-[11px] leading-5 text-white/40">Vodafone Cash, Orange Cash, and InstaPay remain disabled until an administrator verifies the receiving account with each provider. Card processing and Fawry merchant details are not configured.</p>
             </section>
 
             {selectedMethod?.available && <>
