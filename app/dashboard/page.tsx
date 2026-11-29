@@ -1,295 +1,75 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
+import { collection, doc, onSnapshot, query, where } from "firebase/firestore"
 import { useAuth } from "@/contexts/auth-context"
 import { Navigation } from "@/components/navigation"
-import { PortfolioCard } from "@/components/dashboard/portfolio-card"
-import { PortfolioChart } from "@/components/dashboard/portfolio-chart"
-import { RecentTransactions } from "@/components/dashboard/recent-transactions"
+import { OpportunityMarketplace } from "@/components/companies/opportunity-marketplace"
 import { Card, CardContent } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Bell, Settings, Gift, Users } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { db } from "@/lib/firebase"
-import { collection, onSnapshot, doc, updateDoc } from "firebase/firestore"
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness, Building2, Clock3, FileClock, Wallet } from "lucide-react"
 
-// 🔥 MarketTicker (شريط العملات)
-function MarketTicker() {
-  const [coins, setCoins] = useState<any[]>([])
-
-  useEffect(() => {
-    const unsub = onSnapshot(collection(db, "coins"), (snap) => {
-      setCoins(snap.docs.map((doc) => ({ id: doc.id, ...doc.data() })))
-    })
-    return () => unsub()
-  }, [])
-
-  return (
-    <div className="w-full overflow-x-auto border-b bg-card/40 backdrop-blur">
-      <div className="flex gap-8 px-4 py-2 animate-marquee">
-        {coins.map((coin) => (
-          <div key={coin.id} className="flex items-center gap-2 text-sm font-medium">
-            <span>{coin.symbol}</span>
-            <span>${coin.price}</span>
-            <span className={coin.change >= 0 ? "text-green-500" : "text-red-500"}>
-              {coin.change}%
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-// 💰 My Holdings + نافذة البيع/الشراء
-function CryptoHoldings({ user }: { user: any }) {
-  const [coins, setCoins] = useState<any[]>([])
-  const [selectedCoin, setSelectedCoin] = useState<any>(null)
-  const [action, setAction] = useState<"buy" | "sell" | null>(null)
-  const [amount, setAmount] = useState<string>("")
-  const [open, setOpen] = useState(false)
-
-  useEffect(() => {
-    const unsub = onSnapshot(collection(db, "coins"), (snap) => {
-      setCoins(snap.docs.map((doc) => ({ id: doc.id, ...doc.data() })))
-    })
-    return () => unsub()
-  }, [])
-
-  const handleOpen = (coin: any, type: "buy" | "sell") => {
-    setSelectedCoin(coin)
-    setAction(type)
-    setAmount("")
-    setOpen(true)
-  }
-
-  const handleConfirm = async () => {
-    if (!selectedCoin || !action || !amount) return
-
-    const qty = selectedCoin.quantity || 0
-    const price = selectedCoin.price
-    const totalCost = Number(amount) * price
-
-    if (action === "buy") {
-      if (user.egpBalance < totalCost) {
-        alert("رصيدك غير كافي للشراء!")
-        return
-      }
-      await updateDoc(doc(db, "coins", selectedCoin.id), {
-        quantity: qty + Number(amount),
-      })
-    } else if (action === "sell") {
-      if (qty < Number(amount)) {
-        alert("لا يوجد كمية كافية للبيع!")
-        return
-      }
-      await updateDoc(doc(db, "coins", selectedCoin.id), {
-        quantity: qty - Number(amount),
-      })
-    }
-
-    setOpen(false)
-  }
-
-  return (
-    <>
-      <Card>
-        <CardContent className="p-6">
-          <h2 className="font-semibold mb-4 text-lg">My Holdings</h2>
-          <div className="space-y-4">
-            {coins.map((coin) => {
-              const qty = coin.quantity || 0
-              const totalValue = (qty * coin.price).toFixed(2)
-
-              return (
-                <div
-                  key={coin.id}
-                  className="flex items-center justify-between border-b pb-3 last:border-0"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center font-bold">
-                      {coin.symbol.slice(0, 2)}
-                    </div>
-                    <div>
-                      <p className="font-medium">
-                        {coin.name} ({coin.symbol})
-                      </p>
-                      <p className="text-xs text-muted-foreground">Qty: {qty}</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-semibold">${coin.price}</p>
-                    <p className="text-xs text-muted-foreground">≈ ${totalValue}</p>
-                    <div className="flex gap-2 mt-2">
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        onClick={() => handleOpen(coin, "buy")}
-                      >
-                        Buy
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="destructive"
-                        onClick={() => handleOpen(coin, "sell")}
-                        disabled={qty === 0}
-                      >
-                        Sell
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* نافذة احترافية واحدة للشراء والبيع */}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {action === "buy" ? "شراء" : "بيع"} {selectedCoin?.name}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <p>السعر الحالي: ${selectedCoin?.price}</p>
-            <Input
-              type="number"
-              value={amount}
-              min={1}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="أدخل الكمية"
-            />
-          </div>
-          <DialogFooter>
-            <Button onClick={handleConfirm}>
-              تأكيد {action === "buy" ? "الشراء" : "البيع"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  )
-}
+type WalletData = { egpBalance?: number; bonusBalance?: number }
+type Activity = { id: string; type?: string; status?: string; amount?: number; total?: number; title?: string; contractTitle?: string; companyName?: string; createdAt?: { toDate?: () => Date } }
+type Notice = { id: string; title?: string; body?: string; read?: boolean; createdAt?: { toDate?: () => Date } }
+const money = (amount: number) => `EGP ${amount.toLocaleString("en-EG", { maximumFractionDigits: 2 })}`
 
 export default function DashboardPage() {
-  const { user, loading } = useAuth()
+  const { user, firebaseUser, loading } = useAuth()
   const router = useRouter()
+  const [wallet, setWallet] = useState<WalletData | null>(null)
+  const [transactions, setTransactions] = useState<Activity[]>([])
+  const [applications, setApplications] = useState<Activity[]>([])
+  const [notices, setNotices] = useState<Notice[]>([])
+  const [companyCount, setCompanyCount] = useState<number | null>(null)
+  const [walletError, setWalletError] = useState("")
 
+  useEffect(() => { if (!loading && !user) router.replace("/auth/login") }, [user, loading, router])
   useEffect(() => {
-    if (!loading && !user) {
-      router.push("/auth/login")
-    }
-  }, [user, loading, router])
+    if (!firebaseUser) return
+    const stopWallet = onSnapshot(doc(db, "wallets", firebaseUser.uid), (snapshot) => {
+      setWallet(snapshot.exists() ? snapshot.data() as WalletData : null)
+      setWalletError("")
+    }, (error) => setWalletError(error.message))
+    const stopTransactions = onSnapshot(query(collection(db, "transactions"), where("userId", "==", firebaseUser.uid)), (snapshot) => {
+      setTransactions(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as Activity).sort((a, b) => (b.createdAt?.toDate?.().getTime() ?? 0) - (a.createdAt?.toDate?.().getTime() ?? 0)).slice(0, 5))
+    })
+    const stopApplications = onSnapshot(collection(db, "users", firebaseUser.uid, "contractApplications"), (snapshot) => {
+      setApplications(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as Activity).sort((a, b) => (b.createdAt?.toDate?.().getTime() ?? 0) - (a.createdAt?.toDate?.().getTime() ?? 0)))
+    })
+    const stopNotifications = onSnapshot(query(collection(db, "notifications"), where("userId", "==", firebaseUser.uid)), (snapshot) => {
+      setNotices(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as Notice).sort((a, b) => (b.createdAt?.toDate?.().getTime() ?? 0) - (a.createdAt?.toDate?.().getTime() ?? 0)).slice(0, 5))
+    })
+    return () => { stopWallet(); stopTransactions(); stopApplications(); stopNotifications() }
+  }, [firebaseUser])
+  useEffect(() => {
+    if (!firebaseUser) { setCompanyCount(null); return }
+    return onSnapshot(query(collection(db, "companies"), where("status", "==", "published")), (snapshot) => setCompanyCount(snapshot.size), () => setCompanyCount(null))
+  }, [firebaseUser])
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    )
-  }
+  const balance = Number(wallet?.egpBalance ?? 0)
+  const pendingApplications = useMemo(() => applications.filter((application) => ["submitted", "pending", "under_review", "demo_interest"].includes(application.status ?? "")), [applications])
+  const activeApplications = useMemo(() => applications.filter((application) => ["active", "approved", "accepted"].includes(application.status ?? "")), [applications])
 
-  if (!user) return null
+  if (loading || !user) return <div className="flex min-h-screen items-center justify-center"><div className="size-8 animate-spin rounded-full border-b-2 border-primary" /></div>
+  return <div className="min-h-screen bg-background"><Navigation /><div className="md:ml-64">
+    <header className="sticky top-0 z-20 border-b border-border/70 bg-background/80 backdrop-blur-xl"><div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6"><div><p className="text-xs font-semibold uppercase tracking-[0.17em] text-primary">Your workspace</p><h1 className="mt-1 text-xl font-semibold">Welcome back, {user.displayName?.split(" ")[0] || "there"}</h1></div><div className="flex items-center gap-2"><Badge variant="outline" className="capitalize">{user.kycStatus === "verified" ? "Account verified" : `KYC ${user.kycStatus}`}</Badge><Link href="#account-notifications" aria-label={`${notices.filter((notice) => notice.read !== true).length} unread notifications`} className="relative rounded-md p-2 hover:bg-muted"><Bell className="size-4"/>{notices.some((notice) => notice.read !== true) && <span className="absolute right-0 top-0 size-2 rounded-full bg-primary"/>}</Link></div></div></header>
+    <main className="mx-auto max-w-7xl space-y-7 px-4 py-5 sm:px-6 sm:py-8">
+      <section aria-labelledby="wallet-heading" className="rounded-3xl border border-primary/25 bg-gradient-to-br from-primary/15 via-card to-card p-5 shadow-sm sm:p-7"><div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between"><div><div className="flex items-center gap-2 text-sm text-muted-foreground"><Wallet className="size-4 text-primary"/><span id="wallet-heading">Wallet balance</span></div><p className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{money(balance)}</p><p className="mt-1 text-sm text-muted-foreground">Available balance · EGP wallet</p>{walletError && <p role="alert" className="mt-2 text-xs text-destructive">Wallet balance could not be loaded: {walletError}</p>}{!wallet && !walletError && <p className="mt-2 text-xs text-muted-foreground">Loading account wallet…</p>}</div><div className="grid grid-cols-2 gap-2 sm:w-auto"><Link href="/payments?tab=deposit"><Button className="w-full"><ArrowDownLeft className="mr-2 size-4"/>Deposit</Button></Link><Link href="/payments?tab=withdraw"><Button variant="outline" className="w-full"><ArrowUpRight className="mr-2 size-4"/>Withdraw</Button></Link></div></div><div className="mt-5 grid grid-cols-2 gap-3 border-t border-border/70 pt-4 sm:max-w-sm"><div><p className="text-xs text-muted-foreground">Available</p><p className="mt-1 text-sm font-semibold">{money(balance)}</p></div><div><p className="text-xs text-muted-foreground">Bonus balance</p><p className="mt-1 text-sm font-semibold">{money(Number(wallet?.bonusBalance ?? 0))}</p></div></div></section>
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Summary icon={Building2} label="Companies" value={companyCount === null ? "—" : String(companyCount)} href="/markets"/><Summary icon={FileClock} label="Pending contracts" value={String(pendingApplications.length)} href="/my-contracts"/><Summary icon={BriefcaseBusiness} label="Active contracts" value={String(activeApplications.length)} href="/my-contracts"/><Summary icon={Bell} label="Unread notifications" value={String(notices.filter((notice) => notice.read !== true).length)} href="/my-contracts"/></section>
+      {notices.length > 0 && <section id="account-notifications" className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5" aria-labelledby="notifications-heading"><div className="flex items-center gap-2"><Bell className="size-4 text-primary"/><h2 id="notifications-heading" className="font-semibold">Recent notifications</h2></div><ul className="mt-3 grid gap-2 sm:grid-cols-2">{notices.map((notice) => <li key={notice.id} className="rounded-xl bg-muted/40 p-3"><p className="text-sm font-medium">{notice.title || "Account update"}{notice.read !== true && <Badge className="ml-2" variant="secondary">New</Badge>}</p><p className="mt-1 text-sm leading-5 text-muted-foreground">{notice.body || "You have an account notification."}</p></li>)}</ul></section>}
+      <section className="grid gap-4 lg:grid-cols-2"><Card><CardContent className="p-5"><div className="flex items-center justify-between"><h2 className="font-semibold">Recent account activity</h2><Link href="/payments?tab=history" className="text-xs text-primary hover:underline">All history</Link></div>{transactions.length ? <ul className="mt-4 divide-y divide-border/70">{transactions.map((item) => <li key={item.id} className="flex items-center justify-between gap-3 py-3 first:pt-0"><div className="min-w-0"><p className="truncate text-sm font-medium capitalize">{(item.type || "transaction").replaceAll("_", " ")}</p><p className="mt-1 text-xs text-muted-foreground">{item.createdAt?.toDate?.().toLocaleString() ?? "Date pending"}</p></div><div className="shrink-0 text-right"><p className="text-sm font-semibold">{money(Number(item.total ?? item.amount ?? 0))}</p><Badge variant="outline" className="mt-1 capitalize">{item.status || "pending"}</Badge></div></li>)}</ul> : <p className="mt-4 rounded-xl bg-muted/40 p-4 text-sm text-muted-foreground">Your transactions will appear here.</p>}</CardContent></Card>
+        <Card><CardContent className="p-5"><div className="flex items-center justify-between"><h2 className="font-semibold">Contracts & participation</h2><Link href="/my-contracts" className="text-xs text-primary hover:underline">View applications</Link></div>{applications.length ? <ul className="mt-4 divide-y divide-border/70">{applications.slice(0, 5).map((item) => <li key={item.id} className="flex items-center justify-between gap-3 py-3 first:pt-0"><div className="min-w-0"><p className="truncate text-sm font-medium">{item.contractTitle || item.title || "Contract request"}</p><p className="mt-1 truncate text-xs text-muted-foreground">{item.companyName || "Company"}</p></div><Badge variant="outline" className="shrink-0 capitalize">{(item.status || "pending").replaceAll("_", " ")}</Badge></li>)}</ul> : <p className="mt-4 rounded-xl bg-muted/40 p-4 text-sm text-muted-foreground">No contract applications yet.</p>}<Link href="/markets" className="mt-4 block"><Button variant="outline" className="w-full">Find a contract <ArrowRight className="ml-2 size-4"/></Button></Link></CardContent></Card></section>
+      <section className="rounded-2xl border border-border/70 bg-card/50 p-4 sm:p-5"><div className="flex items-center gap-2"><Clock3 className="size-4 text-primary"/><h2 className="font-semibold">Account information</h2></div><div className="mt-3 grid gap-2 text-sm sm:grid-cols-3"><p><span className="text-muted-foreground">Name</span><br/>{user.displayName || "Not provided"}</p><p><span className="text-muted-foreground">Email</span><br/><span className="break-all">{user.email || "Not provided"}</span></p><p><span className="text-muted-foreground">Verification</span><br/><span className="capitalize">{user.kycStatus}</span></p></div></section>
+      <div><OpportunityMarketplace compact /></div>
+    </main>
+  </div></div>
+}
 
-  return (
-    <div className="min-h-screen bg-background">
-      <Navigation />
-
-      <div className="md:ml-64">
-        {/* Header */}
-        <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-40">
-          <div className="container mx-auto px-4 py-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-2xl font-bold">Dashboard</h1>
-                <p className="text-muted-foreground">
-                  Welcome back, {user.displayName || "Trader"}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <Button variant="ghost" size="sm">
-                  <Bell className="w-4 h-4" />
-                </Button>
-                <Button variant="ghost" size="sm">
-                  <Settings className="w-4 h-4" />
-                </Button>
-                <Badge
-                  variant={user.kycStatus === "verified" ? "secondary" : "destructive"}
-                  className="capitalize"
-                >
-                  KYC: {user.kycStatus}
-                </Badge>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        {/* Market Ticker */}
-        <MarketTicker />
-
-        {/* Main Content */}
-        <main className="container mx-auto px-4 py-8">
-          <div className="grid gap-8">
-            {/* Portfolio Overview */}
-            <div className="grid lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2">
-                <PortfolioCard />
-              </div>
-              <div>
-                <CryptoHoldings user={user} />
-              </div>
-            </div>
-
-            {/* Charts and Transactions */}
-            <div className="grid lg:grid-cols-2 gap-6">
-              <PortfolioChart />
-              <RecentTransactions />
-            </div>
-
-            {/* Promo Banners */}
-            <div className="grid md:grid-cols-2 gap-4">
-              <Card className="bg-gradient-to-r from-accent/10 to-accent/5 border-accent/20">
-                <CardContent className="p-6">
-                  <div className="flex items-center gap-4">
-                    <Gift className="w-6 h-6 text-accent" />
-                    <div className="flex-1">
-                      <h3 className="font-semibold">Welcome Bonus</h3>
-                      <p className="text-sm text-muted-foreground">
-                        Get 100 EGP bonus on your first deposit
-                      </p>
-                    </div>
-                    <Button size="sm">Claim</Button>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-gradient-to-r from-primary/10 to-primary/5 border-primary/20">
-                <CardContent className="p-6">
-                  <div className="flex items-center gap-4">
-                    <Users className="w-6 h-6 text-primary" />
-                    <div className="flex-1">
-                      <h3 className="font-semibold">Refer Friends</h3>
-                      <p className="text-sm text-muted-foreground">
-                        Earn 50 EGP for each referral
-                      </p>
-                    </div>
-                    <Button size="sm" variant="outline">
-                      Share
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        </main>
-      </div>
-    </div>
-  )
+function Summary({ icon: Icon, label, value, href }: { icon: typeof Building2; label: string; value: string; href: string }) {
+  return <Link href={href} className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Card className="h-full transition-colors hover:border-primary/40"><CardContent className="flex items-center gap-3 p-4"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="size-4"/></span><div className="min-w-0"><p className="truncate text-xs text-muted-foreground">{label}</p><p className="text-xl font-semibold">{value}</p></div></CardContent></Card></Link>
 }

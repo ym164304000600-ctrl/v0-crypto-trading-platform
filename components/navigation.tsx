@@ -6,21 +6,18 @@ import { usePathname } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { Button } from "@/components/ui/button"
 import {
-  Activity, BarChart3, ChevronRight, CreditCard, LayoutDashboard, LogOut,
-  Menu, ShieldCheck, TrendingUp, User, Users, Wallet, X,
+  Activity, BriefcaseBusiness, Building2, ChevronRight, LayoutDashboard, LogOut,
+  Menu, ShieldCheck, User, X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const navigation = [
   { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Markets", href: "/markets", icon: Activity },
-  { name: "Trade", href: "/trading", icon: BarChart3 },
-  { name: "Wallet", href: "/wallet", icon: Wallet },
-  { name: "Payments", href: "/payments", icon: CreditCard },
+  { name: "Marketplace", href: "/markets", icon: Activity },
+  { name: "My applications", href: "/my-contracts", icon: BriefcaseBusiness },
 ]
 
 const accountNavigation = [
-  { name: "Referrals", href: "/referrals", icon: Users },
   { name: "Security", href: "/security", icon: ShieldCheck },
 ]
 
@@ -28,11 +25,11 @@ function Brand() {
   return (
     <Link href="/dashboard" className="flex items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-[0_0_24px_oklch(0.77_0.14_174/22%)]">
-        <TrendingUp className="size-5" strokeWidth={2.5} />
+        <Building2 className="size-5" strokeWidth={2.5} />
       </span>
       <span className="flex flex-col leading-tight">
-        <span className="text-[15px] font-semibold tracking-tight">CryptoEgypt</span>
-        <span className="mt-1 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">Digital assets</span>
+        <span className="text-[15px] font-semibold tracking-tight">Cairo Exchange</span>
+        <span className="mt-1 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">Business marketplace</span>
       </span>
     </Link>
   )

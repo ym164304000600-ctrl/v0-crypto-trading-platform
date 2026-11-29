@@ -30,11 +30,11 @@ export default function LoginPage() {
             <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
               <TrendingUp className="w-6 h-6 text-primary-foreground" />
             </div>
-            <span className="text-2xl font-bold">CryptoEgypt</span>
+            <span className="text-2xl font-bold">Cairo Exchange</span>
           </div>
 
           <h1 className="text-2xl font-bold mb-2">Welcome Back</h1>
-          <p className="text-muted-foreground">Sign in to continue trading cryptocurrencies</p>
+          <p className="text-muted-foreground">Sign in to discover and apply for business opportunities</p>
         </div>
 
         {/* Auth Tabs */}

@@ -4,7 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { TrendingUp, Users, CreditCard, Shield, Settings, BarChart3, Menu, X, LogOut } from "lucide-react"
+import { TrendingUp, Users, CreditCard, Shield, Settings, BarChart3, Menu, X, LogOut, Building2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export function AdminNavigation() {
@@ -13,6 +13,7 @@ export function AdminNavigation() {
 
   const navigation = [
     { name: "Dashboard", href: "/admin", icon: BarChart3 },
+    { name: "Companies & contracts", href: "/admin/companies", icon: Building2 },
     { name: "Users", href: "/admin/users", icon: Users },
     { name: "Transactions", href: "/admin/transactions", icon: CreditCard },
     { name: "KYC Approvals", href: "/admin/kyc", icon: Shield },
