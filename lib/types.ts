@@ -38,9 +38,11 @@ export interface PaymentMethod {
 export interface Transaction {
   id: string
   userId: string
-  type: "deposit" | "withdrawal" | "buy" | "sell" | "swap"
+  type: "deposit" | "withdrawal" | "buy" | "sell" | "swap" | "contract_payment"
   amount: number
   cryptoSymbol?: string // For crypto trades
+  contractId?: string
+  currency?: string
   price?: number // Price per unit for crypto trades
   total: number // Total value in EGP
   fees?: number // Trading fees

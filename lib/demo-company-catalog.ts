@@ -39,14 +39,45 @@ const profileDescriptions = [
 
 export const companyIndustries = catalog.map(({ industry }) => industry)
 
+const localizedCompanyNames = [
+  (name: string) => `شركة ${name}`,
+  (name: string) => `مجموعة النيل ${name}`,
+  (name: string) => `Cairo ${name}`,
+  (name: string) => `Nile ${name}`,
+  (name: string) => `Alexandria ${name}`,
+  (name: string) => `Delta ${name}`,
+  (name: string) => `Global ${name}`,
+  (name: string) => `Meridian ${name}`,
+  (name: string) => `شركة القاهرة ${name}`,
+  (name: string) => `مجموعة مصر ${name}`,
+  (name: string) => `International ${name}`,
+  (name: string) => `Mediterranean ${name}`,
+]
+
+const expandedCatalog = catalog.map((item, index) => ({
+  ...item,
+  names: [...item.names, ...item.names.flatMap((name) => localizedCompanyNames.slice(0, index >= catalog.length - 2 ? 1 : 3).map((format) => format(name)))],
+}))
+
 function normalizeSlug(value: string) {
   return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
 }
 
-export const demoCompanies = catalog.flatMap(({ industry, names, focus }) =>
+export const demoCompanies = expandedCatalog.flatMap(({ industry, names, focus }) =>
   names.map((name, position) => {
-    const slug = normalizeSlug(name)
-    const index = catalog.slice(0, catalog.findIndex((item) => item.industry === industry)).reduce((count, item) => count + item.names.length, 0) + position
+    const industryIndex = expandedCatalog.findIndex((item) => item.industry === industry)
+    const index = expandedCatalog.slice(0, industryIndex).reduce((count, item) => count + item.names.length, 0) + position
+    const normalizedName = normalizeSlug(name)
+    const slug = position < 4 ? normalizedName : `${normalizedName}-${industryIndex + 1}-${position + 1}`
+    const hash = slug.split("").reduce((value, character) => (value * 31 + character.charCodeAt(0)) >>> 0, 17)
+    const returnCategory = hash % 3 === 0 ? "low" : hash % 3 === 1 ? "medium" : "high"
+    const simulatedReturnPercent = returnCategory === "low" ? 2.5 + (hash % 26) / 10 : returnCategory === "medium" ? 5.5 + (hash % 46) / 10 : 10 + (hash % 51) / 10
+    const durationMonths = [3, 6, 12][Math.floor(hash / 3) % 3]
+    const minimumAmount = 500 + (hash % 5) * 500
+    const maximumAmount = Math.min(280000, Math.max(minimumAmount, [25000, 60000, 120000, 200000, 280000][Math.floor(hash / 5) % 5]))
+    const commissionPercent = [0, 1.5, 2][Math.floor(hash / 7) % 3]
+    const feeAmount = [0, 50, 100][Math.floor(hash / 11) % 3]
+    const payoutPeriod = ["monthly", "quarterly", "at maturity"][Math.floor(hash / 13) % 3]
     return {
       id: `demo-${slug}`,
       slug,
@@ -54,6 +85,7 @@ export const demoCompanies = catalog.flatMap(({ industry, names, focus }) =>
       industry,
       focus,
       description: `${profileDescriptions[index % profileDescriptions.length]} Sample focus: ${focus}. This is fictional demo content, not a verified business profile.`,
+      country: index % 5 === 0 ? "United Arab Emirates" : index % 4 === 0 ? "United Kingdom" : index % 3 === 0 ? "United States" : "Egypt",
       about: `${name} is a fictional company profile created for marketplace demonstration. Its sample business activity centers on ${focus}. No real-world company, customer relationship, or commercial activity is represented.`,
       businessModel: `Demo profile illustrating a ${industry.toLowerCase()} service model. Replace this text with independently verified company information before publishing a real business profile.`,
       benefits: ["Clear scope and deliverables", "Defined partner communication", "Transparent review checkpoints"],
@@ -64,9 +96,23 @@ export const demoCompanies = catalog.flatMap(({ industry, names, focus }) =>
         title: `${industry} collaboration — demo opportunity`,
         description: `Fictional DEMO listing for a sample collaboration related to ${focus}. This is illustrative content only and is not an offer, real contract, or actual investment opportunity. Confirm all terms independently before relying on any listing.`,
         type: index % 3 === 0 ? "Partnership" : index % 3 === 1 ? "Project" : "Supplier",
-        duration: index % 2 === 0 ? "3 months (sample)" : "6 months (sample)",
-        price: index % 2 === 0 ? 0 : 125,
-        currency: "USD",
+        duration: `${durationMonths} months (sample)`,
+        price: minimumAmount,
+        currency: "EGP",
+        minimumParticipation: minimumAmount,
+        maximumParticipation: maximumAmount,
+        estimatedReturnPercent: simulatedReturnPercent,
+        returnCategory,
+        commissionPercent,
+        feeAmount,
+        payoutPeriod,
+        supportedPayoutPeriods: ["daily", "weekly", "monthly"],
+        availableAmounts: [minimumAmount, Math.min(maximumAmount, minimumAmount * 5), Math.min(maximumAmount, minimumAmount * 10)],
+        durationMonths,
+        conditions: ["Simulated terms only; no real commercial agreement exists.", "All estimates are illustrative and can differ from real-world outcomes."],
+        benefits: ["Sample reporting cadence", "Clearly shown simulated terms"],
+        risks: ["Fictional business and terms", "No real investment or return is offered"],
+        cancellationConditions: "Demo-only record. No contract is formed and no funds are collected.",
         requirements: ["Demo requirement: review scope", "Demo requirement: confirm eligibility directly"],
       },
     }
@@ -83,10 +129,10 @@ export async function seedDemoCompanyCatalog(onProgress: (progress: SeedProgress
 
   const result: SeedProgress = { completed: 0, total: demoCompanies.length, createdCompanies: 0, existingCompanies: 0, createdContracts: 0, existingContracts: 0, failed: [], complete: false }
   const categorySeed = await runTransaction(db, async (transaction) => {
-    const markerRef = doc(db, "companyCategories", "demo-company-catalog-v1")
+    const markerRef = doc(db, "companyCategories", "demo-company-catalog-v2")
     const marker = await transaction.get(markerRef)
     if (marker.exists() && marker.data().status === "complete") return "complete" as const
-    transaction.set(markerRef, { status: "seeding", source: "fictional-demo-v1", updatedAt: serverTimestamp() })
+    transaction.set(markerRef, { status: "seeding", source: "fictional-demo-v2", updatedAt: serverTimestamp() })
     return "started" as const
   })
   if (categorySeed === "complete") return { ...result, completed: demoCompanies.length, existingCompanies: demoCompanies.length, complete: true }
@@ -124,7 +170,11 @@ export async function seedDemoCompanyCatalog(onProgress: (progress: SeedProgress
         const created = await runTransaction(db, async (transaction) => {
           const companyRef = doc(db, "companies", company.id)
           const existing = await transaction.get(companyRef)
-          if (existing.exists()) return { created: false, isDemo: existing.data().isDemo === true }
+          if (existing.exists()) {
+            const existingData = existing.data()
+            if (existingData.isDemo === true && !existingData.country) transaction.update(companyRef, { country: company.country, updatedAt: serverTimestamp() })
+            return { created: false, isDemo: existingData.isDemo === true }
+          }
           transaction.set(companyRef, {
             id: company.id,
             name: company.name,
@@ -136,6 +186,7 @@ export async function seedDemoCompanyCatalog(onProgress: (progress: SeedProgress
             description: company.description,
             about: company.about,
             businessModel: company.businessModel,
+            country: company.country,
             benefits: company.benefits,
             requirements: company.requirements,
             contractCount: 1,
@@ -155,7 +206,31 @@ export async function seedDemoCompanyCatalog(onProgress: (progress: SeedProgress
           const contractCreated = await runTransaction(db, async (transaction) => {
             const contractRef = doc(db, "contracts", company.contract.id)
             const existing = await transaction.get(contractRef)
-            if (existing.exists()) return false
+            if (existing.exists()) {
+              const existingData = existing.data()
+              if (existingData.isDemo === true) {
+                const generatedFields = {
+                  durationMonths: company.contract.durationMonths,
+                  minimumParticipation: company.contract.minimumParticipation,
+                  maximumParticipation: company.contract.maximumParticipation,
+                  availableAmounts: company.contract.availableAmounts,
+                  estimatedReturnPercent: company.contract.estimatedReturnPercent,
+                  returnCategory: company.contract.returnCategory,
+                  commissionPercent: company.contract.commissionPercent,
+                  feeAmount: company.contract.feeAmount,
+                  payoutPeriod: company.contract.payoutPeriod,
+                  supportedPayoutPeriods: company.contract.supportedPayoutPeriods,
+                  conditions: company.contract.conditions,
+                  benefits: company.contract.benefits,
+                  risks: company.contract.risks,
+                  cancellationConditions: company.contract.cancellationConditions,
+                }
+                const missingFields = Object.fromEntries(Object.entries(generatedFields).filter(([field]) => existingData[field] === undefined))
+                if (existingData.price === 0 || existingData.price === 125) Object.assign(missingFields, { price: company.contract.price, currency: "EGP" })
+                if (Object.keys(missingFields).length) transaction.update(contractRef, { ...missingFields, updatedAt: serverTimestamp() })
+              }
+              return false
+            }
             transaction.set(contractRef, {
               id: company.contract.id,
               companyId: company.id,
@@ -164,8 +239,22 @@ export async function seedDemoCompanyCatalog(onProgress: (progress: SeedProgress
               description: company.contract.description,
               type: company.contract.type,
               duration: company.contract.duration,
+              durationMonths: company.contract.durationMonths,
               price: company.contract.price,
               currency: company.contract.currency,
+              minimumParticipation: company.contract.minimumParticipation,
+              maximumParticipation: company.contract.maximumParticipation,
+              availableAmounts: company.contract.availableAmounts,
+              estimatedReturnPercent: company.contract.estimatedReturnPercent,
+              returnCategory: company.contract.returnCategory,
+              commissionPercent: company.contract.commissionPercent,
+              feeAmount: company.contract.feeAmount,
+              payoutPeriod: company.contract.payoutPeriod,
+              supportedPayoutPeriods: company.contract.supportedPayoutPeriods,
+              conditions: company.contract.conditions,
+              benefits: company.contract.benefits,
+              risks: company.contract.risks,
+              cancellationConditions: company.contract.cancellationConditions,
               requirements: company.contract.requirements,
               terms: "DEMO ONLY. Illustrative sample terms; not a real agreement or investment offer.",
               status: "open",
@@ -192,8 +281,8 @@ export async function seedDemoCompanyCatalog(onProgress: (progress: SeedProgress
   result.complete = result.failed.length === 0 && categoryErrors === 0
   if (result.complete) {
     await runTransaction(db, async (transaction) => {
-      const markerRef = doc(db, "companyCategories", "demo-company-catalog-v1")
-      transaction.set(markerRef, { status: "complete", source: "fictional-demo-v1", companyCount: demoCompanies.length, updatedAt: serverTimestamp() })
+      const markerRef = doc(db, "companyCategories", "demo-company-catalog-v2")
+      transaction.set(markerRef, { status: "complete", source: "fictional-demo-v2", companyCount: demoCompanies.length, updatedAt: serverTimestamp() })
     })
   } else if (categoryErrors) {
     result.failed.push(`${categoryErrors} company categories could not be written; retry the seed to complete them.`)

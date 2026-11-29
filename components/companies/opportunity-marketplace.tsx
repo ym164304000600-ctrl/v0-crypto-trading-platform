@@ -33,6 +33,12 @@ type Contract = {
   price?: number | null
   currency?: string
   minimumParticipation?: number
+  estimatedReturnPercent?: number
+  returnCategory?: "low" | "medium" | "high"
+  isDemo?: boolean
+  verified?: boolean
+  documentedTerms?: boolean
+  documentationUrl?: string
   status?: string
   isPublished?: boolean
 }
@@ -46,6 +52,7 @@ export function OpportunityMarketplace({ compact = false }: { compact?: boolean 
   const [category, setCategory] = useState("All industries")
   const [priceFilter, setPriceFilter] = useState("all")
   const [contractType, setContractType] = useState("all")
+  const [returnCategoryFilter, setReturnCategoryFilter] = useState("all")
   const [sort, setSort] = useState("newest")
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -99,9 +106,10 @@ export function OpportunityMarketplace({ compact = false }: { compact?: boolean 
       const matchingContracts = companyContracts.filter((contract) => {
         const matchesPrice = priceFilter === "all" || (contract.price != null && (priceFilter === "free" ? Number(contract.price) === 0 : Number(contract.price) > 0))
         const matchesType = contractType === "all" || contract.type === contractType
-        return matchesPrice && matchesType
+        const matchesReturn = returnCategoryFilter === "all" || contract.returnCategory === returnCategoryFilter
+        return matchesPrice && matchesType && matchesReturn
       })
-      const matchesContractFilters = priceFilter === "all" && contractType === "all" || matchingContracts.length > 0
+      const matchesContractFilters = priceFilter === "all" && contractType === "all" && returnCategoryFilter === "all" || matchingContracts.length > 0
       return (!query || `${company.name ?? ""} ${company.industry ?? ""} ${company.description ?? ""}`.toLowerCase().includes(query))
         && (category === "All industries" || company.industry === category)
         && matchesContractFilters
@@ -110,7 +118,7 @@ export function OpportunityMarketplace({ compact = false }: { compact?: boolean 
     if (sort === "newest") list.sort((a, b) => (b.createdAt?.toDate?.().getTime() ?? 0) - (a.createdAt?.toDate?.().getTime() ?? 0))
     if (sort === "name") list.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))
     return compact ? list.slice(0, 3) : list
-  }, [companies, contracts, search, category, priceFilter, contractType, sort, compact])
+  }, [companies, contracts, search, category, priceFilter, contractType, returnCategoryFilter, sort, compact])
   const categories = useMemo(() => ["All industries", ...availableCategories], [availableCategories])
 
   return (
@@ -152,23 +160,33 @@ export function OpportunityMarketplace({ compact = false }: { compact?: boolean 
             {[...new Set(contracts.map((contract) => contract.type).filter((type): type is string => Boolean(type)))].sort().map((type) => <option key={type} value={type}>{type}</option>)}
           </select>
         </label>
+        <label className="col-span-2 sm:col-span-1">
+          <span className="sr-only">Filter by simulated return category</span>
+          <select value={returnCategoryFilter} onChange={(event) => setReturnCategoryFilter(event.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <option value="all">Any return estimate</option><option value="low">Low simulated return</option><option value="medium">Medium simulated return</option><option value="high">High simulated return</option>
+          </select>
+        </label>
       </div>
       {!compact && !loading && !authLoading && firebaseUser && !loadError && <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground"><span>{visibleCompanies.length} shown of {companies.length} companies</span><label className="flex items-center gap-2"><ArrowDownUp aria-hidden="true" className="size-4" /><span className="sr-only">Sort companies</span><select value={sort} onChange={(event) => setSort(event.target.value)} className="max-w-36 bg-transparent text-foreground"><option value="newest">Newest</option><option value="opportunities">Most opportunities</option><option value="name">Company name</option></select></label></div>}
 
       {loading || authLoading ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Loading companies">{[0, 1, 2].slice(0, compact ? 3 : 3).map((item) => <div key={item} className="h-56 animate-pulse rounded-2xl border border-border/60 bg-card/60" />)}</div>
         : !firebaseUser ? <div className="rounded-2xl border border-dashed border-border p-8 text-center sm:p-10"><span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Building2 className="size-5" /></span><h3 className="mt-4 font-semibold">Sign in to browse companies</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Company listings are read using your authenticated Firebase account and its existing Firestore permissions.</p><Link href="/auth/login"><Button className="mt-4">Sign in to continue</Button></Link></div>
         : loadError ? <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-center sm:p-8"><p className="font-medium">Company listings could not be loaded.</p><p className="mt-1 text-sm text-muted-foreground">Firestore reported: {loadError}</p><Button className="mt-4" variant="outline" onClick={() => window.location.reload()}>Retry connection</Button></div>
-        : visibleCompanies.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-10 text-center"><span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Building2 className="size-5" /></span><h3 className="mt-4 font-semibold">{companies.length ? "No companies match those filters" : "New opportunities are on the way"}</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{companies.length ? "Try a different search or clear your filters." : "Published company profiles and contract listings will appear here when they are added by the platform team."}</p>{companies.length > 0 && <Button className="mt-4" variant="outline" onClick={() => { setSearch(""); setCategory("All industries"); setPriceFilter("all"); setContractType("all") }}>Clear filters</Button>}</div>
+        : visibleCompanies.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-10 text-center"><span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Building2 className="size-5" /></span><h3 className="mt-4 font-semibold">{companies.length ? "No companies match those filters" : "New opportunities are on the way"}</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{companies.length ? "Try a different search or clear your filters." : "Published company profiles and contract listings will appear here when they are added by the platform team."}</p>{companies.length > 0 && <Button className="mt-4" variant="outline" onClick={() => { setSearch(""); setCategory("All industries"); setPriceFilter("all"); setContractType("all"); setReturnCategoryFilter("all") }}>Clear filters</Button>}</div>
         : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{visibleCompanies.map((company) => {
           const available = contracts.filter((contract) => contract.companyId === company.id)
           const freeCount = available.filter((contract) => contract.price != null && Number(contract.price) === 0).length
           const paidCount = available.filter((contract) => contract.price != null && Number(contract.price) > 0).length
+          const displayedRates = available.filter((contract) => contract.isDemo === true || (contract.verified === true && contract.documentedTerms === true && Boolean(contract.documentationUrl && /^https:\/\//i.test(contract.documentationUrl)) && company.verified === true && !company.isDemo)).map((contract) => contract.estimatedReturnPercent).filter((rate): rate is number => typeof rate === "number" && Number.isFinite(rate))
+          const hasDocumentedRealRate = available.some((contract) => contract.verified === true && contract.documentedTerms === true && Boolean(contract.documentationUrl && /^https:\/\//i.test(contract.documentationUrl)) && !contract.isDemo && company.verified === true && !company.isDemo)
           return <article key={company.id} className="group flex min-h-[245px] flex-col rounded-2xl border border-border/70 bg-card/75 p-5 transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-card">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3"><div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-muted/50 text-primary" style={{ color: company.brandColor ?? undefined }}>{company.logoUrl ? <img src={company.logoUrl} alt={`${company.name ?? "Company"} logo`} className="size-full object-cover" /> : <span aria-hidden="true" className="text-sm font-semibold">{(company.name ?? "Co").split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}</span>}</div><div className="min-w-0"><div className="flex items-center gap-2"><h3 className="truncate font-semibold">{company.name || "Company"}</h3>{company.isDemo && <Badge variant="outline" className="shrink-0 text-[10px]">DEMO</Badge>}</div><p className="truncate text-xs text-muted-foreground">{company.industry || "Industry not specified"}</p></div></div>
               {company.verified && <Badge variant="secondary" className="shrink-0">Verified</Badge>}
             </div>
             <p className="mt-4 line-clamp-3 text-sm leading-6 text-muted-foreground">{company.description || "Company profile details will be available soon."}</p>
+            {displayedRates.length > 0 && <p className="mt-3 text-sm font-medium text-foreground">{hasDocumentedRealRate ? "Documented estimated return" : "Simulated return"}: {Math.min(...displayedRates).toFixed(1)}%–{Math.max(...displayedRates).toFixed(1)}% <span className="text-xs font-normal text-muted-foreground">{hasDocumentedRealRate ? "per contract term" : "demo only · not guaranteed"}</span></p>}
+            {company.isDemo && <p className="mt-2 rounded-lg bg-muted/60 px-3 py-2 text-xs leading-5 text-muted-foreground">Demo opportunity — simulated figures only. Not a real investment offer, verified contract, or guaranteed return.</p>}
             <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border/60 pt-4">
               {available.length ? <><Badge variant="outline"><BriefcaseBusiness className="mr-1 size-3" />{available.length} {available.length === 1 ? "opportunity" : "opportunities"}</Badge>{freeCount > 0 && <Badge className="border-primary/20 bg-primary/10 text-primary">{freeCount} free</Badge>}{paidCount > 0 && <Badge variant="outline">{paidCount} paid</Badge>}</> : <span className="text-xs text-muted-foreground">No published contracts yet</span>}
             </div>
